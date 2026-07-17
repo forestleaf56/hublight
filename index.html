@@ -22,7 +22,7 @@
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-text-size-adjust:100%;height:100%}
-body{background:var(--bg);color:var(--text);font-family:var(--font-body);font-size:15px;line-height:1.5;height:100vh;height:100dvh;overflow:hidden;overscroll-behavior:none}
+body{background:var(--bg);color:var(--text);font-family:var(--font-body);font-size:15px;line-height:1.5;height:100vh;height:100dvh;height:var(--app-h,100dvh);overflow:hidden;overscroll-behavior:none}
 body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
   background:radial-gradient(900px 500px at 85% -10%,rgba(45,212,191,.07),transparent 60%),
              radial-gradient(700px 450px at -10% 110%,rgba(255,180,84,.05),transparent 60%)}
@@ -397,8 +397,8 @@ textarea{resize:vertical;min-height:70px}
 /* =====================================================================
    CONFIG — paste your Supabase project values here (see readme.txt)
    ===================================================================== */
-const SUPABASE_URL = "https://tarknrmqzypdqutfpdhu.supabase.co";
-const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRhcmtucm1xenlwZHF1dGZwZGh1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQyNDY0MjEsImV4cCI6MjA5OTgyMjQyMX0.jpzIS5ju8HFbTErczZTmxoK7COxNIaocRXfdprMzwd4";
+const SUPABASE_URL = "PASTE-YOUR-PROJECT-URL-HERE";
+const SUPABASE_ANON_KEY = "PASTE-YOUR-ANON-KEY-HERE";
 /* ===================================================================== */
 
 const sb = window.supabase && SUPABASE_URL.startsWith("http")
@@ -450,6 +450,16 @@ async function getProfiles(ids){
   }
 }
 function P(id){ return profileCache[id] || { name: "Member", avatar_url: null }; }
+
+/* Real viewport height -> CSS var. Fixes Firefox Android, where 100dvh does not
+   track the collapsing toolbar; window.innerHeight does, in every mobile browser. */
+function fitViewport(){
+  document.documentElement.style.setProperty("--app-h", window.innerHeight + "px");
+}
+window.addEventListener("resize", fitViewport);
+window.addEventListener("orientationchange", fitViewport);
+if (window.visualViewport) window.visualViewport.addEventListener("resize", fitViewport);
+fitViewport();
 
 /* ============================ AUTH ============================ */
 let authMode = "login";
