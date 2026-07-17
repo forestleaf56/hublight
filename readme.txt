@@ -1,0 +1,332 @@
+==============================================================
+ HUBLIGHT INTRANET — SETUP GUIDE (Supabase + Vercel)
+==============================================================
+
+Files in this repo:
+  index.html        the whole app (single file SPA)
+  api/intranet.js   Vercel serverless function (admin actions,
+                    uses the Supabase SERVICE ROLE key)
+  readme.txt        this file
+
+The FIRST user who registers becomes the only admin and is
+auto-approved. Everyone who registers after that must be
+approved by the admin (Admin panel -> Pending) before they
+can use the intranet.
+
+--------------------------------------------------------------
+ STEP 1 — CREATE A SUPABASE PROJECT
+--------------------------------------------------------------
+1. Go to https://supabase.com -> New project.
+2. Pick any name/password/region. Wait for it to provision.
+3. In Project Settings -> API, note down:
+      Project URL            (looks like https://xxxx.supabase.co)
+      anon public key
+      service_role key       (keep secret! server only)
+
+4. RECOMMENDED: Authentication -> Providers -> Email ->
+   turn OFF "Confirm email". This lets people sign in right
+   after registering (they still can't use the app until the
+   admin approves them). If you leave it on, users must click
+   the confirmation e-mail first.
+
+--------------------------------------------------------------
+ STEP 2 — RUN THE DATABASE SCRIPT
+--------------------------------------------------------------
+Open SQL Editor in Supabase, paste EVERYTHING between the
+BEGIN SQL / END SQL markers below, and click Run. It creates
+all tables, security policies, storage buckets and the
+"first user = admin" logic.
+
+---------------------------- BEGIN SQL ----------------------------
+
+-- ============ PROFILES + FIRST-USER-IS-ADMIN ============
+create table public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  email text,
+  name text not null default 'New member',
+  avatar_url text,
+  bio text not null default '',
+  status text not null default '',
+  is_admin boolean not null default false,
+  approved boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare cnt int;
+begin
+  select count(*) into cnt from public.profiles;
+  insert into public.profiles (id, email, name, is_admin, approved)
+  values (
+    new.id,
+    new.email,
+    coalesce(nullif(new.raw_user_meta_data->>'name',''), split_part(new.email,'@',1)),
+    cnt = 0,
+    cnt = 0
+  );
+  return new;
+end $$;
+
+create trigger on_auth_user_created
+after insert on auth.users
+for each row execute function public.handle_new_user();
+
+-- helper functions used by security policies
+create or replace function public.is_approved() returns boolean
+language sql security definer stable set search_path = public as
+$$ select coalesce((select approved from public.profiles where id = auth.uid()), false) $$;
+
+create or replace function public.is_admin() returns boolean
+language sql security definer stable set search_path = public as
+$$ select coalesce((select is_admin from public.profiles where id = auth.uid()), false) $$;
+
+-- ============ CONTENT TABLES ============
+create table public.posts (
+  id uuid primary key default gen_random_uuid(),
+  author uuid not null references public.profiles(id) on delete cascade,
+  content text not null default '',
+  image_url text,
+  file_url text,
+  file_name text,
+  created_at timestamptz not null default now()
+);
+
+create table public.comments (
+  id uuid primary key default gen_random_uuid(),
+  post_id uuid not null references public.posts(id) on delete cascade,
+  author uuid not null references public.profiles(id) on delete cascade,
+  content text not null,
+  created_at timestamptz not null default now()
+);
+
+create table public.reactions (
+  id uuid primary key default gen_random_uuid(),
+  target_type text not null check (target_type in ('post','comment')),
+  target_id uuid not null,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  emoji text not null,
+  created_at timestamptz not null default now(),
+  unique (target_type, target_id, user_id, emoji)
+);
+
+create table public.messages (
+  id uuid primary key default gen_random_uuid(),
+  sender uuid not null references public.profiles(id) on delete cascade,
+  recipient uuid not null references public.profiles(id) on delete cascade,
+  content text not null default '',
+  file_url text,
+  file_name text,
+  read boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create table public.events (
+  id uuid primary key default gen_random_uuid(),
+  creator uuid not null references public.profiles(id) on delete cascade,
+  title text not null,
+  description text not null default '',
+  location text not null default '',
+  starts_at timestamptz not null,
+  ends_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create table public.event_rsvps (
+  event_id uuid not null references public.events(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  response text not null check (response in ('yes','maybe','no')),
+  primary key (event_id, user_id)
+);
+
+create table public.polls (
+  id uuid primary key default gen_random_uuid(),
+  creator uuid not null references public.profiles(id) on delete cascade,
+  question text not null,
+  options jsonb not null,
+  closed boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create table public.poll_votes (
+  poll_id uuid not null references public.polls(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  option_index int not null,
+  primary key (poll_id, user_id)
+);
+
+create table public.notifications (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  actor uuid references public.profiles(id) on delete set null,
+  type text not null default 'info',
+  body text not null,
+  link text not null default '',
+  read boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create table public.gallery_items (
+  id uuid primary key default gen_random_uuid(),
+  uploader uuid not null references public.profiles(id) on delete cascade,
+  image_url text not null,
+  caption text not null default '',
+  created_at timestamptz not null default now()
+);
+
+create table public.game_scores (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  game text not null,
+  score int not null default 0,
+  updated_at timestamptz not null default now(),
+  unique (user_id, game)
+);
+
+-- ============ ROW LEVEL SECURITY ============
+alter table public.profiles      enable row level security;
+alter table public.posts         enable row level security;
+alter table public.comments      enable row level security;
+alter table public.reactions     enable row level security;
+alter table public.messages      enable row level security;
+alter table public.events        enable row level security;
+alter table public.event_rsvps   enable row level security;
+alter table public.polls         enable row level security;
+alter table public.poll_votes    enable row level security;
+alter table public.notifications enable row level security;
+alter table public.gallery_items enable row level security;
+alter table public.game_scores   enable row level security;
+
+-- profiles: you can always see yourself; approved members see everyone.
+create policy "profiles read" on public.profiles for select
+  using (id = auth.uid() or public.is_approved());
+create policy "profiles update own" on public.profiles for update
+  using (id = auth.uid()) with check (id = auth.uid());
+-- users may only edit these columns (NOT approved / is_admin):
+revoke update on public.profiles from authenticated;
+grant update (name, avatar_url, bio, status) on public.profiles to authenticated;
+
+-- generic pattern: approved members read; write your own; admin can delete anything.
+create policy "posts read"   on public.posts for select using (public.is_approved());
+create policy "posts insert" on public.posts for insert with check (public.is_approved() and author = auth.uid());
+create policy "posts update" on public.posts for update using (author = auth.uid());
+create policy "posts delete" on public.posts for delete using (author = auth.uid() or public.is_admin());
+
+create policy "comments read"   on public.comments for select using (public.is_approved());
+create policy "comments insert" on public.comments for insert with check (public.is_approved() and author = auth.uid());
+create policy "comments delete" on public.comments for delete using (author = auth.uid() or public.is_admin());
+
+create policy "reactions read"   on public.reactions for select using (public.is_approved());
+create policy "reactions insert" on public.reactions for insert with check (public.is_approved() and user_id = auth.uid());
+create policy "reactions delete" on public.reactions for delete using (user_id = auth.uid());
+
+create policy "messages read" on public.messages for select
+  using (sender = auth.uid() or recipient = auth.uid());
+create policy "messages insert" on public.messages for insert
+  with check (public.is_approved() and sender = auth.uid());
+create policy "messages mark read" on public.messages for update
+  using (recipient = auth.uid()) with check (recipient = auth.uid());
+create policy "messages delete" on public.messages for delete using (sender = auth.uid());
+
+create policy "events read"   on public.events for select using (public.is_approved());
+create policy "events insert" on public.events for insert with check (public.is_approved() and creator = auth.uid());
+create policy "events update" on public.events for update using (creator = auth.uid() or public.is_admin());
+create policy "events delete" on public.events for delete using (creator = auth.uid() or public.is_admin());
+
+create policy "rsvps read"   on public.event_rsvps for select using (public.is_approved());
+create policy "rsvps upsert" on public.event_rsvps for insert with check (public.is_approved() and user_id = auth.uid());
+create policy "rsvps update" on public.event_rsvps for update using (user_id = auth.uid());
+create policy "rsvps delete" on public.event_rsvps for delete using (user_id = auth.uid());
+
+create policy "polls read"   on public.polls for select using (public.is_approved());
+create policy "polls insert" on public.polls for insert with check (public.is_approved() and creator = auth.uid());
+create policy "polls update" on public.polls for update using (creator = auth.uid() or public.is_admin());
+create policy "polls delete" on public.polls for delete using (creator = auth.uid() or public.is_admin());
+
+create policy "votes read"   on public.poll_votes for select using (public.is_approved());
+create policy "votes insert" on public.poll_votes for insert with check (public.is_approved() and user_id = auth.uid());
+create policy "votes update" on public.poll_votes for update using (user_id = auth.uid());
+
+create policy "notif read"   on public.notifications for select using (user_id = auth.uid());
+create policy "notif insert" on public.notifications for insert with check (public.is_approved());
+create policy "notif update" on public.notifications for update using (user_id = auth.uid());
+create policy "notif delete" on public.notifications for delete using (user_id = auth.uid());
+
+create policy "gallery read"   on public.gallery_items for select using (public.is_approved());
+create policy "gallery insert" on public.gallery_items for insert with check (public.is_approved() and uploader = auth.uid());
+create policy "gallery delete" on public.gallery_items for delete using (uploader = auth.uid() or public.is_admin());
+
+create policy "scores read"   on public.game_scores for select using (public.is_approved());
+create policy "scores insert" on public.game_scores for insert with check (public.is_approved() and user_id = auth.uid());
+create policy "scores update" on public.game_scores for update using (user_id = auth.uid());
+
+-- ============ STORAGE BUCKETS ============
+insert into storage.buckets (id, name, public) values
+  ('avatars','avatars', true),
+  ('uploads','uploads', true);
+
+create policy "storage upload" on storage.objects for insert to authenticated
+  with check (bucket_id in ('avatars','uploads'));
+create policy "storage read" on storage.objects for select
+  using (bucket_id in ('avatars','uploads'));
+create policy "storage delete own" on storage.objects for delete to authenticated
+  using (bucket_id in ('avatars','uploads') and owner = auth.uid());
+
+-- ============ REALTIME (live messages & notifications) ============
+alter publication supabase_realtime add table public.messages;
+alter publication supabase_realtime add table public.notifications;
+alter publication supabase_realtime add table public.posts;
+
+----------------------------- END SQL -----------------------------
+
+--------------------------------------------------------------
+ STEP 3 — PUT YOUR KEYS IN index.html
+--------------------------------------------------------------
+Open index.html. Near the top of the <script> section:
+
+    const SUPABASE_URL = "PASTE-YOUR-PROJECT-URL-HERE";
+    const SUPABASE_ANON_KEY = "PASTE-YOUR-ANON-KEY-HERE";
+
+Paste your Project URL and anon public key. The anon key is
+safe to expose — all security is enforced by the database
+policies you installed in step 2.
+
+--------------------------------------------------------------
+ STEP 4 — PUSH TO GITHUB
+--------------------------------------------------------------
+1. Create a new GitHub repository.
+2. Add these three files (keep api/intranet.js inside the
+   "api" folder) and push.
+
+--------------------------------------------------------------
+ STEP 5 — DEPLOY ON VERCEL
+--------------------------------------------------------------
+1. Go to https://vercel.com -> Add New -> Project -> import
+   your GitHub repo. Framework preset: "Other". No build
+   command, no output directory — just deploy.
+2. In the project's Settings -> Environment Variables add:
+
+      SUPABASE_URL                = your project URL
+      SUPABASE_SERVICE_ROLE_KEY   = your service_role key
+
+   (These are used only by api/intranet.js on the server for
+   admin actions: approving, rejecting and removing members.)
+3. Redeploy (Deployments -> ... -> Redeploy) so the variables
+   take effect.
+
+--------------------------------------------------------------
+ STEP 6 — FIRST RUN
+--------------------------------------------------------------
+1. Open your Vercel URL and register. YOU are now the admin.
+2. Ask others to register. They will see "waiting for
+   approval" until you approve them in Admin -> Pending.
+3. That's it. Enjoy the wall, messages, events, polls,
+   gallery, games and the rest.
+
+Troubleshooting:
+- "relation already exists" when running SQL: you ran it
+  twice. It only needs to run once on a fresh project.
+- Members stuck on approval screen after you approved them:
+  they can tap "Check again" or just sign in again.
+- Admin buttons say "server not configured": the two Vercel
+  environment variables from step 5 are missing.

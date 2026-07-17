@@ -1,0 +1,1575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0d1220">
+<title>Hublight — Intranet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+:root{
+  --bg:#0d1220; --bg2:#0a0e19; --surface:#151c2e; --surface2:#1b2440; --surface3:#232e52;
+  --border:rgba(160,180,230,.12); --border2:rgba(160,180,230,.22);
+  --text:#e8edf7; --muted:#8a94ad; --faint:#5b6480;
+  --teal:#2dd4bf; --teal-dim:rgba(45,212,191,.14); --amber:#ffb454; --amber-dim:rgba(255,180,84,.14);
+  --danger:#ff6b6b; --danger-dim:rgba(255,107,107,.14); --ok:#7ee081;
+  --radius:14px; --radius-sm:10px;
+  --font-display:'Space Grotesk',sans-serif; --font-body:'Inter',sans-serif; --font-mono:'IBM Plex Mono',monospace;
+  --shadow:0 10px 30px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font-body);font-size:15px;line-height:1.5;min-height:100vh}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:radial-gradient(900px 500px at 85% -10%,rgba(45,212,191,.07),transparent 60%),
+             radial-gradient(700px 450px at -10% 110%,rgba(255,180,84,.05),transparent 60%)}
+h1,h2,h3,h4{font-family:var(--font-display);letter-spacing:-.01em}
+a{color:var(--teal);text-decoration:none}
+img{max-width:100%}
+button{font-family:inherit;cursor:pointer}
+input,textarea,select{font-family:inherit;font-size:15px;color:var(--text);background:var(--bg2);
+  border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;width:100%;outline:none;transition:border-color .15s}
+input:focus,textarea:focus,select:focus{border-color:var(--teal)}
+textarea{resize:vertical;min-height:70px}
+::placeholder{color:var(--muted)}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+
+/* ---------- buttons ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--border2);
+  background:var(--surface2);color:var(--text);border-radius:var(--radius-sm);padding:9px 16px;font-weight:600;font-size:14px;transition:.15s}
+.btn:hover{background:var(--surface3)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.primary{background:var(--teal);border-color:var(--teal);color:#04211d}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.amber{background:var(--amber);border-color:var(--amber);color:#2b1a00}
+.btn.danger{background:var(--danger-dim);border-color:rgba(255,107,107,.4);color:var(--danger)}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--muted)}
+.btn.ghost:hover{color:var(--text);background:var(--surface2)}
+.btn.sm{padding:5px 10px;font-size:13px;border-radius:8px}
+.btn.icon{padding:8px;width:38px;height:38px}
+
+/* ---------- shell ---------- */
+#app{display:none;position:relative;z-index:1}
+.shell{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+.sidebar{position:sticky;top:0;height:100vh;padding:18px 14px;border-right:1px solid var(--border);
+  display:flex;flex-direction:column;gap:4px;background:rgba(13,18,32,.6);backdrop-filter:blur(8px)}
+.brand{display:flex;align-items:center;gap:10px;padding:6px 10px 18px;font-family:var(--font-display);font-weight:700;font-size:19px}
+.brand .dot{width:12px;height:12px;border-radius:4px;background:var(--teal);box-shadow:0 0 14px var(--teal)}
+.brand small{color:var(--muted);font-weight:500;font-size:11px;display:block;letter-spacing:.14em;text-transform:uppercase}
+.nav-item{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:var(--radius-sm);color:var(--muted);
+  font-weight:600;font-size:14px;border:none;background:none;width:100%;text-align:left;position:relative;transition:.15s}
+.nav-item:hover{color:var(--text);background:var(--surface)}
+.nav-item.active{color:var(--teal);background:var(--teal-dim)}
+.nav-item .ico{font-size:17px;width:22px;text-align:center}
+.nav-badge{position:absolute;right:10px;top:50%;transform:translateY(-50%);background:var(--danger);color:#fff;
+  font-size:11px;font-weight:700;border-radius:999px;min-width:19px;height:19px;display:none;align-items:center;justify-content:center;padding:0 5px}
+.nav-badge.show{display:inline-flex}
+.side-clock{margin-top:auto;padding:12px;border-top:1px solid var(--border);font-family:var(--font-mono);color:var(--muted);font-size:12px;text-align:center}
+.side-clock b{display:block;color:var(--text);font-size:17px;letter-spacing:.06em}
+
+.main{min-width:0;display:flex;flex-direction:column}
+.topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:10px;padding:12px 18px;
+  background:rgba(13,18,32,.82);backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}
+.topbar h2{font-size:18px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top-clock{font-family:var(--font-mono);font-size:13px;color:var(--muted);white-space:nowrap}
+#view{padding:18px;max-width:980px;width:100%;margin:0 auto;flex:1;padding-bottom:90px}
+@media (min-width:801px){#view{padding-bottom:30px}}
+
+/* ---------- bottom tabs (mobile) ---------- */
+.tabbar{display:none;position:fixed;bottom:0;left:0;right:0;z-index:50;background:rgba(10,14,25,.92);
+  backdrop-filter:blur(12px);border-top:1px solid var(--border);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+.tabbar .row{display:flex;justify-content:space-around}
+.tab{display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:none;color:var(--muted);
+  font-size:10.5px;font-weight:600;padding:5px 10px;border-radius:10px;position:relative}
+.tab .ico{font-size:20px}
+.tab.active{color:var(--teal)}
+@media (max-width:800px){
+  .shell{grid-template-columns:1fr}
+  .sidebar{display:none}
+  .tabbar{display:block}
+}
+
+/* ---------- cards & general ---------- */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:14px}
+.card h3{font-size:16px;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:4px}
+.muted{color:var(--muted)}.small{font-size:13px}.mono{font-family:var(--font-mono)}
+.row{display:flex;align-items:center;gap:10px}
+.row.wrap{flex-wrap:wrap}
+.spread{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:700px){.grid2{grid-template-columns:1fr}}
+.chip{display:inline-flex;align-items:center;gap:5px;background:var(--surface2);border:1px solid var(--border);
+  border-radius:999px;padding:3px 10px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.chip.teal{color:var(--teal);background:var(--teal-dim);border-color:rgba(45,212,191,.3)}
+.chip.amber{color:var(--amber);background:var(--amber-dim);border-color:rgba(255,180,84,.3)}
+.divider{height:1px;background:var(--border);margin:12px 0}
+.empty{padding:30px 16px;text-align:center;color:var(--muted)}
+.empty .big{font-size:34px;display:block;margin-bottom:8px}
+
+/* ---------- avatars ---------- */
+.avatar{width:40px;height:40px;border-radius:12px;background:var(--surface3);display:inline-flex;align-items:center;justify-content:center;
+  font-family:var(--font-display);font-weight:700;color:var(--teal);flex-shrink:0;overflow:hidden;font-size:16px;border:1px solid var(--border)}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.avatar.sm{width:30px;height:30px;font-size:12px;border-radius:9px}
+.avatar.lg{width:76px;height:76px;font-size:28px;border-radius:20px}
+.avatar.xl{width:100px;height:100px;font-size:36px;border-radius:26px}
+
+/* ---------- auth ---------- */
+#auth{position:relative;z-index:1;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.auth-card{width:100%;max-width:400px;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:28px;box-shadow:var(--shadow)}
+.auth-card h1{font-size:26px;margin:12px 0 2px}
+.auth-card .field{margin-top:12px}
+.auth-card label{display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:5px}
+.auth-tabs{display:flex;background:var(--bg2);border-radius:10px;padding:4px;margin-top:18px;gap:4px}
+.auth-tabs button{flex:1;border:none;background:none;color:var(--muted);font-weight:600;padding:8px;border-radius:8px;font-size:14px}
+.auth-tabs button.active{background:var(--surface2);color:var(--text)}
+.auth-err{color:var(--danger);font-size:13px;margin-top:10px;min-height:18px}
+
+/* ---------- dashboard clock (signature) ---------- */
+.hero-clock{display:grid;grid-template-columns:170px 1fr;gap:20px;align-items:center;background:linear-gradient(135deg,var(--surface),var(--surface2));
+  border:1px solid var(--border2);border-radius:20px;padding:20px;margin-bottom:14px;overflow:hidden;position:relative}
+.hero-clock::after{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;
+  background:radial-gradient(circle,rgba(45,212,191,.12),transparent 70%)}
+.hero-clock .digital{font-family:var(--font-mono);font-size:clamp(30px,6vw,44px);font-weight:600;letter-spacing:.04em;line-height:1.1}
+.hero-clock .digital .sec{color:var(--teal);font-size:.55em}
+.hero-clock .date{color:var(--muted);font-size:14px;margin-top:2px}
+.hero-clock .greet{font-family:var(--font-display);font-weight:600;font-size:17px;color:var(--amber);margin-top:8px}
+@media (max-width:560px){.hero-clock{grid-template-columns:120px 1fr;padding:16px}}
+.analog{width:100%;aspect-ratio:1;display:block}
+
+/* ---------- feed / wall ---------- */
+.composer textarea{min-height:56px}
+.composer .tools{display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.attach-preview{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
+.attach-preview .item{position:relative;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:6px 30px 6px 10px;font-size:13px;max-width:100%}
+.attach-preview img{max-height:90px;border-radius:8px;display:block}
+.attach-preview .x{position:absolute;top:3px;right:4px;background:none;border:none;color:var(--muted);font-size:15px}
+.post .head{display:flex;gap:10px;align-items:center}
+.post .body{margin-top:10px;white-space:pre-wrap;word-wrap:break-word;overflow-wrap:anywhere}
+.post .body img.post-img{border-radius:12px;margin-top:10px;max-height:420px;cursor:zoom-in}
+.file-pill{display:inline-flex;align-items:center;gap:7px;background:var(--surface2);border:1px solid var(--border);
+  border-radius:10px;padding:7px 12px;font-size:13.5px;margin-top:10px;color:var(--text)}
+.react-bar{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;align-items:center}
+.react{background:var(--surface2);border:1px solid var(--border);border-radius:999px;padding:3px 10px;font-size:13px;color:var(--muted);transition:.12s}
+.react:hover{border-color:var(--teal)}
+.react.mine{background:var(--teal-dim);border-color:rgba(45,212,191,.45);color:var(--teal)}
+.comments{margin-top:10px;border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:8px}
+.comment{display:flex;gap:8px}
+.comment .bubble{background:var(--surface2);border-radius:12px;padding:7px 11px;font-size:14px;min-width:0}
+.comment .bubble b{font-size:13px;color:var(--teal)}
+.comment-box{display:flex;gap:8px;margin-top:10px}
+.comment-box input{flex:1}
+
+/* ---------- emoji picker ---------- */
+.emoji-pop{position:absolute;z-index:80;background:var(--surface2);border:1px solid var(--border2);border-radius:14px;
+  box-shadow:var(--shadow);padding:10px;width:260px;display:grid;grid-template-columns:repeat(8,1fr);gap:2px;max-height:220px;overflow:auto}
+.emoji-pop button{background:none;border:none;font-size:19px;padding:4px;border-radius:7px}
+.emoji-pop button:hover{background:var(--surface3)}
+
+/* ---------- messages ---------- */
+.msg-layout{display:grid;grid-template-columns:270px 1fr;gap:14px;height:calc(100vh - 160px);min-height:420px}
+.convo-list{overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:8px}
+.convo{display:flex;gap:10px;align-items:center;padding:9px 10px;border-radius:10px;cursor:pointer;border:none;background:none;width:100%;text-align:left;color:var(--text)}
+.convo:hover{background:var(--surface2)}
+.convo.active{background:var(--teal-dim)}
+.convo .meta{min-width:0;flex:1}
+.convo .meta b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.convo .meta span{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.chat{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);min-width:0}
+.chat-head{display:flex;align-items:center;gap:10px;padding:11px 14px;border-bottom:1px solid var(--border)}
+.chat-body{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
+.bubble-row{display:flex}
+.bubble-row.me{justify-content:flex-end}
+.msg-bubble{max-width:76%;background:var(--surface2);border-radius:15px 15px 15px 5px;padding:8px 12px;font-size:14.5px;white-space:pre-wrap;overflow-wrap:anywhere}
+.bubble-row.me .msg-bubble{background:var(--teal-dim);border:1px solid rgba(45,212,191,.25);border-radius:15px 15px 5px 15px}
+.msg-bubble .t{display:block;font-size:10.5px;color:var(--muted);margin-top:3px;font-family:var(--font-mono)}
+.chat-input{display:flex;gap:8px;padding:10px;border-top:1px solid var(--border);align-items:flex-end}
+.chat-input textarea{min-height:42px;max-height:120px;flex:1}
+@media (max-width:800px){
+  .msg-layout{grid-template-columns:1fr;height:calc(100vh - 210px)}
+  .msg-layout.chat-open .convo-list{display:none}
+  .msg-layout:not(.chat-open) .chat{display:none}
+}
+
+/* ---------- calendar ---------- */
+.cal{width:100%}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal-grid .dow{text-align:center;font-size:11px;color:var(--muted);font-weight:600;padding:4px 0;text-transform:uppercase;letter-spacing:.08em}
+.cal-cell{aspect-ratio:1;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  font-size:13px;color:var(--text);background:var(--bg2);border:1px solid transparent;cursor:pointer;position:relative;padding:0}
+.cal-cell:hover{border-color:var(--border2)}
+.cal-cell.other{opacity:.28}
+.cal-cell.today{border-color:var(--teal);color:var(--teal);font-weight:700}
+.cal-cell .evdot{width:5px;height:5px;border-radius:50%;background:var(--amber);position:absolute;bottom:6px}
+.event-item{display:flex;gap:12px;align-items:flex-start}
+.event-date{flex-shrink:0;width:52px;text-align:center;background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:7px 4px}
+.event-date b{display:block;font-family:var(--font-display);font-size:19px;line-height:1.1}
+.event-date span{font-size:10.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--amber);font-weight:700}
+
+/* ---------- polls ---------- */
+.poll-opt{display:block;width:100%;text-align:left;background:var(--bg2);border:1px solid var(--border);border-radius:10px;
+  padding:10px 12px;margin-top:8px;color:var(--text);font-size:14px;position:relative;overflow:hidden;transition:.15s}
+.poll-opt:hover{border-color:var(--teal)}
+.poll-opt .fill{position:absolute;inset:0;background:var(--teal-dim);width:0;transition:width .6s cubic-bezier(.2,.8,.2,1);border-radius:9px}
+.poll-opt .lab{position:relative;display:flex;justify-content:space-between;gap:8px}
+.poll-opt.voted{border-color:rgba(45,212,191,.5)}
+.poll-opt.done{cursor:default}
+
+/* ---------- gallery ---------- */
+.gal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.gal-item{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--border);aspect-ratio:1;cursor:zoom-in;background:var(--bg2);padding:0}
+.gal-item img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .25s}
+.gal-item:hover img{transform:scale(1.05)}
+.gal-item .cap{position:absolute;left:0;right:0;bottom:0;padding:18px 9px 7px;font-size:12px;color:#fff;
+  background:linear-gradient(transparent,rgba(0,0,0,.75));text-align:left}
+.lightbox{position:fixed;inset:0;z-index:100;background:rgba(5,8,15,.93);display:none;align-items:center;justify-content:center;flex-direction:column;padding:20px}
+.lightbox.open{display:flex}
+.lightbox img{max-width:95vw;max-height:82vh;border-radius:12px}
+.lightbox .cap{color:var(--muted);margin-top:10px;font-size:14px;text-align:center}
+
+/* ---------- games ---------- */
+.game-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.game-tile{background:linear-gradient(150deg,var(--surface2),var(--surface));border:1px solid var(--border);border-radius:16px;
+  padding:18px 14px;text-align:center;cursor:pointer;transition:.15s;color:var(--text)}
+.game-tile:hover{transform:translateY(-3px);border-color:var(--teal)}
+.game-tile .ico{font-size:34px;display:block;margin-bottom:8px}
+.game-tile b{font-family:var(--font-display)}
+.game-tile span{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+#game-stage{display:flex;flex-direction:column;align-items:center;gap:12px}
+#game-canvas{background:var(--bg2);border:1px solid var(--border2);border-radius:14px;touch-action:none;max-width:100%}
+.game-hud{display:flex;gap:14px;font-family:var(--font-mono);font-size:14px;align-items:center;flex-wrap:wrap;justify-content:center}
+.lb-row{display:flex;align-items:center;gap:10px;padding:7px 4px;border-bottom:1px solid var(--border);font-size:14px}
+.lb-row:last-child{border-bottom:none}
+.lb-row .rank{width:26px;font-family:var(--font-mono);color:var(--muted)}
+.lb-row .score{margin-left:auto;font-family:var(--font-mono);color:var(--teal);font-weight:600}
+.g2048{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:min(340px,88vw);background:var(--surface2);padding:8px;border-radius:14px;touch-action:none;user-select:none}
+.g2048 .t{aspect-ratio:1;border-radius:9px;display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:700;font-size:22px;background:var(--bg2)}
+.mem-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:min(340px,88vw)}
+.mem-card{aspect-ratio:1;border-radius:11px;background:var(--surface2);border:1px solid var(--border);font-size:26px;display:flex;align-items:center;justify-content:center;transition:.15s}
+.mem-card.flip{background:var(--teal-dim);border-color:rgba(45,212,191,.4)}
+.mem-card.done{opacity:.45}
+.reaction-pad{width:min(340px,88vw);height:220px;border-radius:16px;display:flex;align-items:center;justify-content:center;
+  font-family:var(--font-display);font-weight:700;font-size:19px;text-align:center;padding:16px;border:none;color:#04211d;background:var(--danger);transition:background .1s}
+
+/* ---------- notifications ---------- */
+.notif-pop{position:fixed;top:60px;right:14px;z-index:90;width:min(360px,92vw);max-height:70vh;overflow:auto;
+  background:var(--surface2);border:1px solid var(--border2);border-radius:16px;box-shadow:var(--shadow);display:none}
+.notif-pop.open{display:block}
+.notif-item{display:flex;gap:10px;padding:11px 13px;border-bottom:1px solid var(--border);font-size:13.5px;align-items:flex-start;cursor:pointer}
+.notif-item:hover{background:var(--surface3)}
+.notif-item.unread{background:rgba(45,212,191,.06)}
+.notif-item .t{font-family:var(--font-mono);font-size:10.5px;color:var(--muted);display:block;margin-top:2px}
+
+/* ---------- modal & toast ---------- */
+.modal-back{position:fixed;inset:0;z-index:95;background:rgba(5,8,15,.72);backdrop-filter:blur(3px);display:none;align-items:flex-end;justify-content:center}
+.modal-back.open{display:flex}
+@media (min-width:640px){.modal-back{align-items:center}}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:20px 20px 0 0;width:100%;max-width:520px;
+  max-height:88vh;overflow:auto;padding:20px;animation:up .22s ease}
+@media (min-width:640px){.modal{border-radius:20px}}
+@keyframes up{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+.modal h3{margin-bottom:12px;font-size:18px}
+.modal .field{margin-bottom:12px}
+.modal label{display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:5px}
+#toasts{position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:120;display:flex;flex-direction:column;gap:8px;width:min(380px,92vw)}
+@media (min-width:801px){#toasts{bottom:24px}}
+.toast{background:var(--surface3);border:1px solid var(--border2);color:var(--text);border-radius:12px;padding:11px 15px;
+  font-size:14px;box-shadow:var(--shadow);animation:up .2s ease;display:flex;gap:9px;align-items:center}
+.toast.err{border-color:rgba(255,107,107,.5)}
+.toast.ok{border-color:rgba(45,212,191,.5)}
+
+/* ---------- members / admin ---------- */
+.member-row{display:flex;align-items:center;gap:11px;padding:10px 0;border-bottom:1px solid var(--border)}
+.member-row:last-child{border-bottom:none}
+.member-row .meta{flex:1;min-width:0}
+.member-row .meta b{display:block;font-size:14.5px}
+.member-row .meta span{font-size:12.5px;color:var(--muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
+.stat{background:var(--surface2);border:1px solid var(--border);border-radius:14px;padding:13px;text-align:center}
+.stat b{display:block;font-family:var(--font-display);font-size:24px;color:var(--teal)}
+.stat span{font-size:12px;color:var(--muted)}
+
+.loading{display:flex;justify-content:center;padding:34px}
+.spinner{width:26px;height:26px;border-radius:50%;border:3px solid var(--surface3);border-top-color:var(--teal);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.skel{background:linear-gradient(90deg,var(--surface2),var(--surface3),var(--surface2));background-size:200% 100%;animation:sk 1.2s infinite;border-radius:10px}
+@keyframes sk{to{background-position:-200% 0}}
+</style>
+</head>
+<body>
+<!-- ================= AUTH SCREEN ================= -->
+<div id="auth">
+  <div class="auth-card">
+    <div class="row"><div class="brand" style="padding:0"><div class="dot"></div>Hublight</div></div>
+    <div id="auth-main">
+      <h1 id="auth-title">Welcome back</h1>
+      <p class="muted small" id="auth-sub">Sign in to your team intranet.</p>
+      <div class="auth-tabs">
+        <button id="tab-login" class="active" onclick="authTab('login')">Sign in</button>
+        <button id="tab-register" onclick="authTab('register')">Register</button>
+      </div>
+      <div class="field" id="f-name" style="display:none"><label>Your name</label><input id="a-name" placeholder="Ada Lovelace" autocomplete="name"></div>
+      <div class="field"><label>Email</label><input id="a-email" type="email" placeholder="you@company.com" autocomplete="email"></div>
+      <div class="field"><label>Password</label><input id="a-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
+      <div class="auth-err" id="auth-err"></div>
+      <button class="btn primary" id="auth-go" style="width:100%" onclick="authSubmit()">Sign in</button>
+      <p class="small" style="margin-top:12px;text-align:center"><a href="#" onclick="forgotPass();return false" class="muted">Forgot password?</a></p>
+    </div>
+    <div id="auth-pending" style="display:none;text-align:center;padding:10px 0">
+      <span style="font-size:44px">⏳</span>
+      <h1 style="font-size:21px">Waiting for approval</h1>
+      <p class="muted small" style="margin-top:6px">You're registered. The admin needs to approve your account before you can enter. Check back soon.</p>
+      <div class="row" style="justify-content:center;margin-top:16px">
+        <button class="btn primary" onclick="checkApproval()">Check again</button>
+        <button class="btn ghost" onclick="doLogout()">Sign out</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= APP SHELL ================= -->
+<div id="app">
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand"><div class="dot"></div><div>Hublight<small>team intranet</small></div></div>
+    <button class="nav-item" data-route="home"><span class="ico">⌂</span>Home</button>
+    <button class="nav-item" data-route="wall"><span class="ico">✎</span>Wall</button>
+    <button class="nav-item" data-route="messages"><span class="ico">✉</span>Messages<span class="nav-badge" id="badge-msg-side"></span></button>
+    <button class="nav-item" data-route="events"><span class="ico">▦</span>Events</button>
+    <button class="nav-item" data-route="polls"><span class="ico">◔</span>Polls</button>
+    <button class="nav-item" data-route="gallery"><span class="ico">▣</span>Gallery</button>
+    <button class="nav-item" data-route="games"><span class="ico">▶</span>Games</button>
+    <button class="nav-item" data-route="members"><span class="ico">☺</span>Members</button>
+    <button class="nav-item" data-route="admin" id="nav-admin" style="display:none"><span class="ico">✦</span>Admin<span class="nav-badge" id="badge-admin"></span></button>
+    <button class="nav-item" data-route="profile"><span class="ico">◍</span>My profile</button>
+    <div class="side-clock"><b id="side-time">--:--</b><span id="side-date"></span></div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <h2 id="page-title">Home</h2>
+      <span class="top-clock" id="top-clock"></span>
+      <button class="btn icon ghost" id="bell" onclick="toggleNotif()" aria-label="Notifications" style="position:relative">🔔<span class="nav-badge" id="badge-notif" style="right:-2px;top:2px"></span></button>
+      <button class="btn icon ghost" onclick="go('profile')" aria-label="My profile" id="topbar-avatar-btn" style="padding:3px"><span class="avatar sm" id="topbar-avatar">?</span></button>
+    </div>
+    <div id="view"></div>
+  </div>
+</div>
+
+<nav class="tabbar"><div class="row">
+  <button class="tab" data-route="home"><span class="ico">⌂</span>Home</button>
+  <button class="tab" data-route="wall"><span class="ico">✎</span>Wall</button>
+  <button class="tab" data-route="messages" style="position:relative"><span class="ico">✉</span>Chat<span class="nav-badge" id="badge-msg-tab" style="right:2px;top:-2px"></span></button>
+  <button class="tab" data-route="events"><span class="ico">▦</span>Events</button>
+  <button class="tab" data-route="more"><span class="ico">⋯</span>More</button>
+</div></nav>
+</div>
+
+<!-- notifications popover -->
+<div class="notif-pop" id="notif-pop">
+  <div class="spread" style="padding:11px 13px;border-bottom:1px solid var(--border)">
+    <b>Notifications</b>
+    <button class="btn sm ghost" onclick="markAllNotifRead()">Mark all read</button>
+  </div>
+  <div id="notif-list"></div>
+</div>
+
+<!-- generic modal -->
+<div class="modal-back" id="modal-back" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modal-body"></div>
+</div>
+
+<!-- lightbox -->
+<div class="lightbox" id="lightbox" onclick="this.classList.remove('open')">
+  <img id="lightbox-img" alt="">
+  <div class="cap" id="lightbox-cap"></div>
+</div>
+
+<div id="toasts"></div>
+
+<script>
+/* =====================================================================
+   CONFIG — paste your Supabase project values here (see readme.txt)
+   ===================================================================== */
+const SUPABASE_URL = "PASTE-YOUR-PROJECT-URL-HERE";
+const SUPABASE_ANON_KEY = "PASTE-YOUR-ANON-KEY-HERE";
+/* ===================================================================== */
+
+const sb = window.supabase && SUPABASE_URL.startsWith("http")
+  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+  : null;
+
+let me = null;            // my profile row
+let session = null;       // supabase session
+let profileCache = {};    // id -> profile
+let unreadMsg = 0, unreadNotif = 0, pendingCount = 0;
+let currentRoute = "home";
+let channels = [];
+let clockTimer = null, pollTimer = null;
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtTime = (d) => new Date(d).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
+const fmtDate = (d) => new Date(d).toLocaleDateString([], {day:"numeric", month:"short", year:"numeric"});
+const fmtDT = (d) => new Date(d).toLocaleString([], {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"});
+function ago(d){
+  const s = (Date.now() - new Date(d).getTime()) / 1000;
+  if (s < 60) return "just now";
+  if (s < 3600) return Math.floor(s/60) + "m ago";
+  if (s < 86400) return Math.floor(s/3600) + "h ago";
+  if (s < 604800) return Math.floor(s/86400) + "d ago";
+  return fmtDate(d);
+}
+function toast(msg, type=""){
+  const t = document.createElement("div");
+  t.className = "toast " + type;
+  t.innerHTML = (type==="err"?"⚠️ ":type==="ok"?"✅ ":"") + esc(msg);
+  $("toasts").appendChild(t);
+  setTimeout(() => { t.style.opacity = "0"; t.style.transition = "opacity .3s"; setTimeout(()=>t.remove(), 320); }, 3800);
+}
+function avatarHtml(p, cls="avatar"){
+  if (p && p.avatar_url) return `<span class="${cls}"><img src="${esc(p.avatar_url)}" alt=""></span>`;
+  const ini = ((p && p.name) || "?").trim().split(/\s+/).map(w=>w[0]).slice(0,2).join("").toUpperCase();
+  return `<span class="${cls}">${esc(ini)}</span>`;
+}
+function openModal(html){ $("modal-body").innerHTML = html; $("modal-back").classList.add("open"); }
+function closeModal(){ $("modal-back").classList.remove("open"); }
+function showLightbox(url, cap=""){ $("lightbox-img").src = url; $("lightbox-cap").textContent = cap; $("lightbox").classList.add("open"); }
+function setBadge(id, n){ const b = $(id); if (!b) return; b.textContent = n > 99 ? "99+" : n; b.classList.toggle("show", n > 0); }
+async function getProfiles(ids){
+  const need = [...new Set(ids)].filter(id => id && !profileCache[id]);
+  if (need.length){
+    const { data } = await sb.from("profiles").select("id,name,avatar_url,status,is_admin,bio,email,approved,created_at").in("id", need);
+    (data || []).forEach(p => profileCache[p.id] = p);
+  }
+}
+function P(id){ return profileCache[id] || { name: "Member", avatar_url: null }; }
+
+/* ============================ AUTH ============================ */
+let authMode = "login";
+function authTab(m){
+  authMode = m;
+  $("tab-login").classList.toggle("active", m === "login");
+  $("tab-register").classList.toggle("active", m === "register");
+  $("f-name").style.display = m === "register" ? "block" : "none";
+  $("auth-title").textContent = m === "login" ? "Welcome back" : "Join the team";
+  $("auth-sub").textContent = m === "login" ? "Sign in to your team intranet." : "The first person to register becomes the admin.";
+  $("auth-go").textContent = m === "login" ? "Sign in" : "Create account";
+  $("auth-err").textContent = "";
+}
+async function authSubmit(){
+  if (!sb) return $("auth-err").textContent = "Supabase keys are not configured — open index.html and paste them in (see readme.txt).";
+  const email = $("a-email").value.trim(), pass = $("a-pass").value;
+  const name = $("a-name").value.trim();
+  $("auth-err").textContent = "";
+  if (!email || !pass) return $("auth-err").textContent = "Email and password are required.";
+  $("auth-go").disabled = true;
+  try {
+    if (authMode === "register"){
+      if (!name) throw new Error("Please enter your name.");
+      if (pass.length < 6) throw new Error("Password must be at least 6 characters.");
+      const { data, error } = await sb.auth.signUp({ email, password: pass, options: { data: { name } } });
+      if (error) throw error;
+      if (!data.session){
+        $("auth-err").style.color = "var(--ok)";
+        $("auth-err").textContent = "Account created. Confirm your e-mail, then sign in.";
+        authTab("login");
+        return;
+      }
+      await afterLogin(data.session);
+    } else {
+      const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
+      if (error) throw error;
+      await afterLogin(data.session);
+    }
+  } catch (e){
+    $("auth-err").style.color = "";
+    $("auth-err").textContent = e.message || String(e);
+  } finally { $("auth-go").disabled = false; }
+}
+async function forgotPass(){
+  const email = $("a-email").value.trim();
+  if (!email) return $("auth-err").textContent = "Type your e-mail above first, then tap 'Forgot password'.";
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  $("auth-err").style.color = error ? "" : "var(--ok)";
+  $("auth-err").textContent = error ? error.message : "Reset link sent — check your inbox.";
+}
+async function loadMe(){
+  const { data, error } = await sb.from("profiles").select("*").eq("id", session.user.id).single();
+  if (error) throw error;
+  me = data; profileCache[me.id] = me;
+  return me;
+}
+async function afterLogin(s){
+  session = s;
+  await loadMe();
+  if (!me.approved){ showPending(); return; }
+  enterApp();
+}
+function showPending(){
+  $("auth").style.display = "flex"; $("app").style.display = "none";
+  $("auth-main").style.display = "none"; $("auth-pending").style.display = "block";
+}
+async function checkApproval(){
+  await loadMe();
+  if (me.approved){ enterApp(); toast("You're in! Welcome 🎉", "ok"); }
+  else toast("Not approved yet — hang tight.");
+}
+async function doLogout(){
+  channels.forEach(c => sb.removeChannel(c)); channels = [];
+  if (clockTimer) clearInterval(clockTimer);
+  if (pollTimer) clearInterval(pollTimer);
+  await sb.auth.signOut();
+  location.reload();
+}
+
+/* ============================ APP BOOT ============================ */
+function enterApp(){
+  $("auth").style.display = "none";
+  $("app").style.display = "block";
+  $("topbar-avatar").outerHTML = avatarHtml(me, "avatar sm").replace('class="avatar sm"', 'class="avatar sm" id="topbar-avatar"');
+  if (me.is_admin) $("nav-admin").style.display = "flex";
+  startClocks();
+  subscribeRealtime();
+  refreshCounters();
+  pollTimer = setInterval(refreshCounters, 25000); // fallback if realtime is off
+  document.querySelectorAll("[data-route]").forEach(b => b.onclick = () => go(b.dataset.route));
+  window.addEventListener("hashchange", routeFromHash);
+  routeFromHash();
+}
+function routeFromHash(){
+  const r = (location.hash || "#/home").replace("#/", "").split("?")[0];
+  render(r || "home");
+}
+function go(route){ location.hash = "#/" + route; }
+function startClocks(){
+  const tick = () => {
+    const n = new Date();
+    const t = n.toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
+    $("top-clock").textContent = t;
+    $("side-time").textContent = t;
+    $("side-date").textContent = n.toLocaleDateString([], {weekday:"short", day:"numeric", month:"short"});
+    const st = $("dash-sec"); if (st) updateHeroClock(n);
+  };
+  tick();
+  clockTimer = setInterval(tick, 1000);
+}
+
+/* ============================ COUNTERS / REALTIME ============================ */
+async function refreshCounters(){
+  try {
+    const [{ count: m }, { count: n }] = await Promise.all([
+      sb.from("messages").select("id", { count: "exact", head: true }).eq("recipient", me.id).eq("read", false),
+      sb.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", me.id).eq("read", false),
+    ]);
+    unreadMsg = m || 0; unreadNotif = n || 0;
+    setBadge("badge-msg-side", unreadMsg); setBadge("badge-msg-tab", unreadMsg); setBadge("badge-notif", unreadNotif);
+    if (me.is_admin){
+      const { count: p } = await sb.from("profiles").select("id", { count: "exact", head: true }).eq("approved", false);
+      pendingCount = p || 0;
+      setBadge("badge-admin", pendingCount);
+    }
+  } catch(e){ /* silent: counters are non-critical */ }
+}
+function subscribeRealtime(){
+  try {
+    channels.push(sb.channel("msg-in")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `recipient=eq.${me.id}` }, (p) => {
+        refreshCounters();
+        if (currentRoute === "messages") msgOnIncoming(p.new);
+        else getProfiles([p.new.sender]).then(() => toast(`✉️ ${P(p.new.sender).name}: ${p.new.content.slice(0, 60) || "(attachment)"}`));
+      }).subscribe());
+    channels.push(sb.channel("notif-in")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${me.id}` }, (p) => {
+        refreshCounters();
+        toast("🔔 " + p.new.body);
+      }).subscribe());
+  } catch(e){ /* realtime not enabled — polling covers it */ }
+}
+
+/* ============================ NOTIFICATIONS ============================ */
+async function notify(userIds, type, body, link=""){
+  const rows = [...new Set(userIds)].filter(id => id && id !== me.id)
+    .map(u => ({ user_id: u, actor: me.id, type, body, link }));
+  if (rows.length) await sb.from("notifications").insert(rows);
+}
+async function toggleNotif(){
+  const pop = $("notif-pop");
+  if (pop.classList.contains("open")) return pop.classList.remove("open");
+  pop.classList.add("open");
+  $("notif-list").innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+  const { data } = await sb.from("notifications").select("*").eq("user_id", me.id).order("created_at", { ascending: false }).limit(40);
+  await getProfiles((data || []).map(n => n.actor));
+  $("notif-list").innerHTML = (data || []).length ? data.map(n => `
+    <div class="notif-item ${n.read ? "" : "unread"}" onclick="openNotif('${n.id}','${esc(n.link)}')">
+      ${avatarHtml(P(n.actor), "avatar sm")}
+      <div><div>${esc(n.body)}</div><span class="t">${ago(n.created_at)}</span></div>
+    </div>`).join("") : '<div class="empty"><span class="big">🔔</span>Nothing yet. Notifications about posts, messages and events land here.</div>';
+}
+async function openNotif(id, link){
+  await sb.from("notifications").update({ read: true }).eq("id", id);
+  $("notif-pop").classList.remove("open");
+  refreshCounters();
+  if (link) location.hash = link;
+}
+async function markAllNotifRead(){
+  await sb.from("notifications").update({ read: true }).eq("user_id", me.id).eq("read", false);
+  refreshCounters(); toggleNotif(); toggleNotif();
+}
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("#notif-pop") && !e.target.closest("#bell")) $("notif-pop").classList.remove("open");
+  if (!e.target.closest(".emoji-pop") && !e.target.closest("[data-emoji-btn]")) closeEmoji();
+});
+
+/* ============================ UPLOADS ============================ */
+async function uploadFile(bucket, file){
+  const ext = (file.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const path = `${me.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const { error } = await sb.storage.from(bucket).upload(path, file, { upsert: false });
+  if (error) throw error;
+  return sb.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+}
+function pickFile(accept, cb){
+  const inp = document.createElement("input");
+  inp.type = "file"; inp.accept = accept;
+  inp.onchange = () => { if (inp.files[0]) cb(inp.files[0]); };
+  inp.click();
+}
+
+/* ============================ EMOJI PICKER ============================ */
+const EMOJIS = ["😀","😄","😂","🤣","😊","😍","😘","😎","🤩","🥳","😜","🤔","😴","🙃","😇","🤗","😅","😢","😭","😡","🤯","🥶","🤠","🤖","👋","👍","👎","👏","🙌","🤝","💪","🙏","✌️","🤞","👀","💥","🔥","✨","⭐","🌟","💯","🎉","🎊","🎈","🎁","🏆","🥇","⚡","❤️","🧡","💛","💚","💙","💜","🖤","💔","💖","☀️","🌙","🌈","☕","🍕","🍔","🌮","🍩","🍰","🍺","🥂","⚽","🏀","🎮","🎲","🎵","🚀","✈️","🏝️","💡","📌","📎","✅","❌","❓","💬"];
+let emojiTarget = null;
+function openEmoji(btn, cb){
+  closeEmoji();
+  const pop = document.createElement("div");
+  pop.className = "emoji-pop";
+  pop.id = "emoji-pop";
+  pop.innerHTML = EMOJIS.map(e => `<button type="button">${e}</button>`).join("");
+  pop.querySelectorAll("button").forEach(b => b.onclick = () => { cb(b.textContent); closeEmoji(); });
+  document.body.appendChild(pop);
+  const r = btn.getBoundingClientRect();
+  pop.style.left = Math.max(8, Math.min(window.innerWidth - 272, r.left)) + "px";
+  const below = r.bottom + 8, h = 226;
+  pop.style.top = (below + h > window.innerHeight ? Math.max(8, r.top - h - 8) : below) + "px";
+}
+function closeEmoji(){ const p = $("emoji-pop"); if (p) p.remove(); }
+function insertEmoji(textareaId, btn){
+  openEmoji(btn, (em) => {
+    const ta = $(textareaId); if (!ta) return;
+    const s = ta.selectionStart ?? ta.value.length;
+    ta.value = ta.value.slice(0, s) + em + ta.value.slice(ta.selectionEnd ?? s);
+    ta.focus();
+  });
+}
+
+/* ============================ ROUTER ============================ */
+const TITLES = { home:"Home", wall:"Wall", messages:"Messages", events:"Events", polls:"Polls", gallery:"Gallery", games:"Games", members:"Members", admin:"Admin", profile:"My profile", more:"More" };
+function render(route){
+  currentRoute = route;
+  stopGame();
+  $("page-title").textContent = TITLES[route] || "Home";
+  document.querySelectorAll("[data-route]").forEach(b => b.classList.toggle("active", b.dataset.route === route));
+  $("view").innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+  const views = { home:viewHome, wall:viewWall, messages:viewMessages, events:viewEvents, polls:viewPolls, gallery:viewGallery, games:viewGames, members:viewMembers, admin:viewAdmin, profile:viewProfile, more:viewMore };
+  (views[route] || viewHome)().catch(e => {
+    $("view").innerHTML = `<div class="empty"><span class="big">😵</span>Couldn't load this page.<br><span class="small">${esc(e.message || e)}</span><br><br><button class="btn" onclick="render('${route}')">Try again</button></div>`;
+  });
+}
+async function viewMore(){
+  $("view").innerHTML = `
+    <div class="game-grid">
+      ${[["polls","◔","Polls","Vote & create"],["gallery","▣","Gallery","Team photos"],["games","▶","Games","Arcade + scores"],["members","☺","Members","Who's who"],
+        ...(me.is_admin ? [["admin","✦","Admin","Approvals & tools"]] : []),
+        ["profile","◍","My profile","Avatar & bio"]]
+        .map(([r,i,t,s]) => `<button class="game-tile" onclick="go('${r}')"><span class="ico">${i}</span><b>${t}</b><span>${s}</span></button>`).join("")}
+    </div>
+    <div class="card" style="margin-top:14px"><button class="btn danger" style="width:100%" onclick="doLogout()">Sign out</button></div>`;
+}
+
+/* ============================ HOME (dashboard) ============================ */
+function greeting(){
+  const h = new Date().getHours();
+  const g = h < 5 ? "Burning the midnight oil" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+  return `${g}, ${me.name.split(" ")[0]}`;
+}
+function analogClockSvg(){
+  return `<svg class="analog" viewBox="0 0 100 100" aria-hidden="true">
+    <circle cx="50" cy="50" r="47" fill="var(--bg2)" stroke="var(--border2)"/>
+    ${Array.from({length:12}, (_,i) => { const a = i * Math.PI/6, r1 = i%3 ? 42 : 39;
+      return `<line x1="${50+r1*Math.sin(a)}" y1="${50-r1*Math.cos(a)}" x2="${50+45*Math.sin(a)}" y2="${50-45*Math.cos(a)}" stroke="${i%3 ? "var(--muted)" : "var(--amber)"}" stroke-width="${i%3 ? 1 : 2}" stroke-linecap="round"/>`; }).join("")}
+    <line id="hand-h" x1="50" y1="50" x2="50" y2="27" stroke="var(--text)" stroke-width="3.4" stroke-linecap="round"/>
+    <line id="hand-m" x1="50" y1="50" x2="50" y2="16" stroke="var(--text)" stroke-width="2.2" stroke-linecap="round"/>
+    <line id="hand-s" x1="50" y1="56" x2="50" y2="13" stroke="var(--teal)" stroke-width="1.3" stroke-linecap="round"/>
+    <circle cx="50" cy="50" r="2.6" fill="var(--teal)"/>
+  </svg>`;
+}
+function updateHeroClock(n){
+  const h = $("hand-h"), m = $("hand-m"), s = $("hand-s");
+  if (h){
+    const rot = (el, deg) => el.setAttribute("transform", `rotate(${deg} 50 50)`);
+    rot(s, n.getSeconds() * 6);
+    rot(m, n.getMinutes() * 6 + n.getSeconds() * .1);
+    rot(h, (n.getHours() % 12) * 30 + n.getMinutes() * .5);
+  }
+  const dt = $("dash-time");
+  if (dt) dt.innerHTML = `${String(n.getHours()).padStart(2,"0")}:${String(n.getMinutes()).padStart(2,"0")}<span class="sec" id="dash-sec">:${String(n.getSeconds()).padStart(2,"0")}</span>`;
+}
+async function viewHome(){
+  const now = new Date();
+  const [{ data: posts }, { data: events }, { data: polls }, { count: members }] = await Promise.all([
+    sb.from("posts").select("*").order("created_at", { ascending: false }).limit(3),
+    sb.from("events").select("*").gte("starts_at", new Date(Date.now() - 864e5).toISOString()).order("starts_at").limit(4),
+    sb.from("polls").select("*").eq("closed", false).order("created_at", { ascending: false }).limit(1),
+    sb.from("profiles").select("id", { count: "exact", head: true }).eq("approved", true),
+  ]);
+  await getProfiles([...(posts||[]).map(p=>p.author), ...(events||[]).map(e=>e.creator)]);
+  $("view").innerHTML = `
+    <div class="hero-clock">
+      <div>${analogClockSvg()}</div>
+      <div>
+        <div class="digital" id="dash-time"></div>
+        <div class="date">${now.toLocaleDateString([], {weekday:"long", day:"numeric", month:"long", year:"numeric"})} · week ${isoWeek(now)}</div>
+        <div class="greet">${esc(greeting())} 👋</div>
+        <div class="row wrap" style="margin-top:10px">
+          <span class="chip teal">☺ ${members || 0} members</span>
+          ${unreadMsg ? `<span class="chip amber">✉ ${unreadMsg} unread</span>` : ""}
+        </div>
+      </div>
+    </div>
+    <div class="grid2">
+      <div>
+        <div class="card"><div class="spread"><h3>📅 This month</h3><button class="btn sm ghost" onclick="go('events')">All events →</button></div><div id="home-cal"></div></div>
+        ${polls && polls[0] ? `<div class="card"><div class="spread"><h3>◔ Active poll</h3><button class="btn sm ghost" onclick="go('polls')">All polls →</button></div><div id="home-poll"></div></div>` : ""}
+      </div>
+      <div>
+        <div class="card"><h3>⏰ Coming up</h3>
+          ${(events||[]).length ? events.map(ev => eventRowHtml(ev)).join('<div class="divider"></div>') : '<div class="empty"><span class="big">🗓️</span>No upcoming events.<br><button class="btn sm primary" style="margin-top:10px" onclick="openEventModal()">Create one</button></div>'}
+        </div>
+        <div class="card"><div class="spread"><h3>✎ Latest on the wall</h3><button class="btn sm ghost" onclick="go('wall')">Wall →</button></div>
+          ${(posts||[]).length ? posts.map(p => `
+            <div class="row" style="align-items:flex-start;padding:7px 0">
+              ${avatarHtml(P(p.author), "avatar sm")}
+              <div class="small" style="min-width:0"><b>${esc(P(p.author).name)}</b> · <span class="muted">${ago(p.created_at)}</span><br>${esc((p.content||"").slice(0,110))}${(p.content||"").length>110?"…":""}${p.image_url?" 🖼️":""}</div>
+            </div>`).join("") : '<div class="empty small">Nothing posted yet — be the first!</div>'}
+        </div>
+      </div>
+    </div>`;
+  updateHeroClock(new Date());
+  renderMiniCalendar($("home-cal"));
+  if (polls && polls[0]) renderPollInto($("home-poll"), polls[0]);
+}
+function isoWeek(d){
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const dow = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - dow);
+  return Math.ceil((((t - Date.UTC(t.getUTCFullYear(),0,1)) / 864e5) + 1) / 7);
+}
+async function renderMiniCalendar(container, ym){
+  const base = ym || new Date();
+  const y = base.getFullYear(), mo = base.getMonth();
+  const from = new Date(y, mo, 1), to = new Date(y, mo + 1, 1);
+  const { data: evs } = await sb.from("events").select("id,starts_at,title").gte("starts_at", from.toISOString()).lt("starts_at", to.toISOString());
+  const evDays = new Set((evs||[]).map(e => new Date(e.starts_at).getDate()));
+  const firstDow = (from.getDay() + 6) % 7; // monday first
+  const daysIn = new Date(y, mo + 1, 0).getDate();
+  const today = new Date();
+  let cells = "";
+  for (let i = 0; i < firstDow; i++) cells += `<div class="cal-cell other"></div>`;
+  for (let d = 1; d <= daysIn; d++){
+    const isToday = d === today.getDate() && mo === today.getMonth() && y === today.getFullYear();
+    cells += `<button class="cal-cell ${isToday ? "today" : ""}" onclick="go('events')">${d}${evDays.has(d) ? '<span class="evdot"></span>' : ""}</button>`;
+  }
+  container.innerHTML = `<div class="cal">
+    <div class="cal-head"><b style="font-family:var(--font-display)">${base.toLocaleDateString([], {month:"long", year:"numeric"})}</b></div>
+    <div class="cal-grid">${["Mo","Tu","We","Th","Fr","Sa","Su"].map(d=>`<div class="dow">${d}</div>`).join("")}${cells}</div>
+  </div>`;
+}
+
+/* ============================ WALL ============================ */
+let composerImage = null, composerFile = null;
+async function viewWall(){
+  $("view").innerHTML = `
+    <div class="card composer">
+      <div class="row" style="align-items:flex-start">
+        ${avatarHtml(me)}
+        <div style="flex:1;min-width:0">
+          <textarea id="post-text" placeholder="Share something with the team…"></textarea>
+          <div class="attach-preview" id="post-attach"></div>
+          <div class="tools">
+            <button class="btn sm ghost" data-emoji-btn onclick="insertEmoji('post-text', this)">😀 Emoji</button>
+            <button class="btn sm ghost" onclick="pickFile('image/*', f => setComposerImage(f))">🖼️ Photo</button>
+            <button class="btn sm ghost" onclick="pickFile('*/*', f => setComposerFile(f))">📎 File</button>
+            <button class="btn sm primary" style="margin-left:auto" id="post-go" onclick="submitPost()">Post</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="feed"></div>`;
+  composerImage = composerFile = null;
+  await loadFeed();
+}
+function setComposerImage(f){ composerImage = f; composerFile = null; renderAttach(); }
+function setComposerFile(f){ composerFile = f; composerImage = null; renderAttach(); }
+function renderAttach(){
+  const box = $("post-attach");
+  if (composerImage) box.innerHTML = `<div class="item"><img src="${URL.createObjectURL(composerImage)}"><button class="x" onclick="composerImage=null;renderAttach()">✕</button></div>`;
+  else if (composerFile) box.innerHTML = `<div class="item">📎 ${esc(composerFile.name)}<button class="x" onclick="composerFile=null;renderAttach()">✕</button></div>`;
+  else box.innerHTML = "";
+}
+async function submitPost(){
+  const text = $("post-text").value.trim();
+  if (!text && !composerImage && !composerFile) return toast("Write something or attach a file first.");
+  const btn = $("post-go"); btn.disabled = true; btn.textContent = "Posting…";
+  try {
+    const row = { author: me.id, content: text };
+    if (composerImage) row.image_url = await uploadFile("uploads", composerImage);
+    if (composerFile){ row.file_url = await uploadFile("uploads", composerFile); row.file_name = composerFile.name; }
+    const { error } = await sb.from("posts").insert(row);
+    if (error) throw error;
+    $("post-text").value = ""; composerImage = composerFile = null; renderAttach();
+    toast("Posted!", "ok");
+    await loadFeed();
+  } catch (e){ toast(e.message || "Post failed", "err"); }
+  finally { btn.disabled = false; btn.textContent = "Post"; }
+}
+async function loadFeed(){
+  const feed = $("feed"); if (!feed) return;
+  const { data: posts, error } = await sb.from("posts").select("*").order("created_at", { ascending: false }).limit(30);
+  if (error) throw error;
+  if (!posts.length){ feed.innerHTML = '<div class="empty"><span class="big">📝</span>The wall is empty. Start the conversation!</div>'; return; }
+  const ids = posts.map(p => p.id);
+  const [{ data: comments }, { data: reactions }] = await Promise.all([
+    sb.from("comments").select("*").in("post_id", ids).order("created_at"),
+    sb.from("reactions").select("*").eq("target_type", "post").in("target_id", ids),
+  ]);
+  await getProfiles([...posts.map(p=>p.author), ...(comments||[]).map(c=>c.author)]);
+  feed.innerHTML = posts.map(p => postHtml(p, (comments||[]).filter(c => c.post_id === p.id), (reactions||[]).filter(r => r.target_id === p.id))).join("");
+}
+function postHtml(p, comments, reactions){
+  const byEmoji = {};
+  reactions.forEach(r => { (byEmoji[r.emoji] = byEmoji[r.emoji] || []).push(r.user_id); });
+  const canDel = p.author === me.id || me.is_admin;
+  return `<div class="card post" id="post-${p.id}">
+    <div class="head">
+      ${avatarHtml(P(p.author))}
+      <div style="flex:1;min-width:0"><b>${esc(P(p.author).name)}</b>${P(p.author).is_admin ? ' <span class="chip amber" style="padding:1px 7px;font-size:10.5px">admin</span>' : ""}<br><span class="muted small mono">${ago(p.created_at)}</span></div>
+      ${canDel ? `<button class="btn sm ghost" onclick="deletePost('${p.id}')" aria-label="Delete post">🗑️</button>` : ""}
+    </div>
+    <div class="body">${esc(p.content)}${p.image_url ? `<img class="post-img" src="${esc(p.image_url)}" onclick="showLightbox('${esc(p.image_url)}')" alt="">` : ""}
+      ${p.file_url ? `<a class="file-pill" href="${esc(p.file_url)}" target="_blank" rel="noopener">📎 ${esc(p.file_name || "Attachment")}</a>` : ""}</div>
+    <div class="react-bar">
+      ${Object.entries(byEmoji).map(([em, users]) => `<button class="react ${users.includes(me.id) ? "mine" : ""}" onclick="toggleReact('post','${p.id}','${em}')">${em} ${users.length}</button>`).join("")}
+      <button class="react" data-emoji-btn onclick="openEmoji(this, em => toggleReact('post','${p.id}', em))">＋ 😀</button>
+      <button class="react" onclick="const c=$('cbox-${p.id}');c.style.display='flex';c.querySelector('input').focus()">💬 ${comments.length}</button>
+    </div>
+    ${comments.length ? `<div class="comments">${comments.map(c => `
+      <div class="comment">${avatarHtml(P(c.author), "avatar sm")}
+        <div class="bubble"><b>${esc(P(c.author).name)}</b> <span class="muted mono" style="font-size:10.5px">${ago(c.created_at)}</span><br>${esc(c.content)}</div>
+        ${(c.author === me.id || me.is_admin) ? `<button class="btn sm ghost" onclick="deleteComment('${c.id}')" aria-label="Delete comment">✕</button>` : ""}
+      </div>`).join("")}</div>` : ""}
+    <div class="comment-box" id="cbox-${p.id}" style="${comments.length ? "" : "display:none"}">
+      <input placeholder="Write a comment…" onkeydown="if(event.key==='Enter')submitComment('${p.id}', this)">
+      <button class="btn sm" onclick="submitComment('${p.id}', this.previousElementSibling)">Send</button>
+    </div>
+  </div>`;
+}
+async function toggleReact(type, targetId, emoji){
+  const { data: mine } = await sb.from("reactions").select("id").eq("target_type", type).eq("target_id", targetId).eq("user_id", me.id).eq("emoji", emoji);
+  if (mine && mine.length) await sb.from("reactions").delete().eq("id", mine[0].id);
+  else {
+    await sb.from("reactions").insert({ target_type: type, target_id: targetId, user_id: me.id, emoji });
+    if (type === "post"){
+      const { data: p } = await sb.from("posts").select("author").eq("id", targetId).single();
+      if (p) notify([p.author], "react", `${me.name} reacted ${emoji} to your post`, "#/wall");
+    }
+  }
+  if (currentRoute === "wall") loadFeed(); else if (currentRoute === "home") viewHome();
+}
+async function submitComment(postId, input){
+  const text = input.value.trim(); if (!text) return;
+  input.disabled = true;
+  const { error } = await sb.from("comments").insert({ post_id: postId, author: me.id, content: text });
+  input.disabled = false;
+  if (error) return toast(error.message, "err");
+  const { data: p } = await sb.from("posts").select("author").eq("id", postId).single();
+  if (p) notify([p.author], "comment", `${me.name} commented: ${text.slice(0, 60)}`, "#/wall");
+  loadFeed();
+}
+async function deletePost(id){
+  if (!confirm("Delete this post?")) return;
+  const { error } = await sb.from("posts").delete().eq("id", id);
+  if (error) return toast(error.message, "err");
+  toast("Post deleted", "ok"); loadFeed();
+}
+async function deleteComment(id){
+  await sb.from("comments").delete().eq("id", id);
+  loadFeed();
+}
+
+/* ============================ MESSAGES ============================ */
+let activePeer = null;
+async function viewMessages(){
+  activePeer = null;
+  $("view").innerHTML = `<div class="msg-layout" id="msg-layout">
+    <div class="convo-list" id="convo-list"><div class="loading"><div class="spinner"></div></div></div>
+    <div class="chat" id="chat-pane">
+      <div class="empty" style="margin:auto"><span class="big">💬</span>Pick a member to start chatting.</div>
+    </div>
+  </div>`;
+  await loadConvos();
+}
+async function loadConvos(){
+  const [{ data: msgs }, { data: people }] = await Promise.all([
+    sb.from("messages").select("*").or(`sender.eq.${me.id},recipient.eq.${me.id}`).order("created_at", { ascending: false }).limit(400),
+    sb.from("profiles").select("id,name,avatar_url,status,is_admin").eq("approved", true).neq("id", me.id).order("name"),
+  ]);
+  (people || []).forEach(p => profileCache[p.id] = { ...profileCache[p.id], ...p });
+  const latest = {}, unread = {};
+  (msgs || []).forEach(m => {
+    const peer = m.sender === me.id ? m.recipient : m.sender;
+    if (!latest[peer]) latest[peer] = m;
+    if (m.recipient === me.id && !m.read) unread[peer] = (unread[peer] || 0) + 1;
+  });
+  const sorted = (people || []).slice().sort((a, b) => {
+    const ta = latest[a.id] ? new Date(latest[a.id].created_at) : 0;
+    const tb = latest[b.id] ? new Date(latest[b.id].created_at) : 0;
+    return tb - ta;
+  });
+  $("convo-list").innerHTML = sorted.length ? sorted.map(p => `
+    <button class="convo ${activePeer === p.id ? "active" : ""}" onclick="openChat('${p.id}')">
+      ${avatarHtml(p)}
+      <div class="meta"><b>${esc(p.name)}</b><span>${latest[p.id] ? esc((latest[p.id].sender === me.id ? "You: " : "") + (latest[p.id].content || "📎 attachment")).slice(0, 46) : esc(p.status || "Say hi 👋")}</span></div>
+      ${unread[p.id] ? `<span class="nav-badge show" style="position:static;transform:none">${unread[p.id]}</span>` : ""}
+    </button>`).join("") : '<div class="empty small">No other approved members yet.</div>';
+}
+async function openChat(peerId){
+  activePeer = peerId;
+  await getProfiles([peerId]);
+  $("msg-layout").classList.add("chat-open");
+  document.querySelectorAll(".convo").forEach(c => c.classList.remove("active"));
+  const peer = P(peerId);
+  $("chat-pane").innerHTML = `
+    <div class="chat-head">
+      <button class="btn sm ghost" onclick="$('msg-layout').classList.remove('chat-open');activePeer=null;loadConvos()">←</button>
+      ${avatarHtml(peer, "avatar sm")}
+      <div style="min-width:0"><b>${esc(peer.name)}</b>${peer.status ? `<br><span class="muted small">${esc(peer.status)}</span>` : ""}</div>
+    </div>
+    <div class="chat-body" id="chat-body"><div class="loading"><div class="spinner"></div></div></div>
+    <div class="chat-input">
+      <button class="btn icon ghost" data-emoji-btn onclick="insertEmoji('chat-text', this)">😀</button>
+      <button class="btn icon ghost" onclick="pickFile('*/*', f => sendMsgFile(f))">📎</button>
+      <textarea id="chat-text" rows="1" placeholder="Message ${esc(peer.name.split(' ')[0])}…" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMsg()}"></textarea>
+      <button class="btn primary icon" onclick="sendMsg()" aria-label="Send">➤</button>
+    </div>`;
+  await loadChat();
+  await sb.from("messages").update({ read: true }).eq("recipient", me.id).eq("sender", peerId).eq("read", false);
+  refreshCounters(); loadConvos();
+}
+async function loadChat(){
+  if (!activePeer) return;
+  const { data: msgs } = await sb.from("messages").select("*")
+    .or(`and(sender.eq.${me.id},recipient.eq.${activePeer}),and(sender.eq.${activePeer},recipient.eq.${me.id})`)
+    .order("created_at").limit(200);
+  const body = $("chat-body"); if (!body) return;
+  body.innerHTML = (msgs || []).length ? msgs.map(m => msgBubble(m)).join("") : '<div class="empty small" style="margin:auto">No messages yet. Break the ice! 🧊</div>';
+  body.scrollTop = body.scrollHeight;
+}
+function msgBubble(m){
+  const mine = m.sender === me.id;
+  return `<div class="bubble-row ${mine ? "me" : ""}"><div class="msg-bubble">${esc(m.content)}
+    ${m.file_url ? `<br><a class="file-pill" href="${esc(m.file_url)}" target="_blank" rel="noopener" style="margin-top:6px">📎 ${esc(m.file_name || "Attachment")}</a>` : ""}
+    <span class="t">${fmtTime(m.created_at)}</span></div></div>`;
+}
+async function sendMsg(fileUrl, fileName){
+  const ta = $("chat-text");
+  const text = ta ? ta.value.trim() : "";
+  if (!text && !fileUrl) return;
+  if (ta) ta.value = "";
+  const row = { sender: me.id, recipient: activePeer, content: text };
+  if (fileUrl){ row.file_url = fileUrl; row.file_name = fileName; }
+  const { error } = await sb.from("messages").insert(row);
+  if (error) return toast(error.message, "err");
+  loadChat(); loadConvos();
+}
+async function sendMsgFile(f){
+  toast("Uploading…");
+  try { const url = await uploadFile("uploads", f); await sendMsg(url, f.name); }
+  catch(e){ toast(e.message, "err"); }
+}
+function msgOnIncoming(m){
+  if (activePeer && (m.sender === activePeer)){
+    loadChat();
+    sb.from("messages").update({ read: true }).eq("id", m.id).then(() => refreshCounters());
+  }
+  loadConvos();
+}
+
+/* ============================ EVENTS ============================ */
+let evMonth = new Date();
+function eventRowHtml(ev){
+  const d = new Date(ev.starts_at);
+  return `<div class="event-item" style="padding:6px 0">
+    <div class="event-date"><span>${d.toLocaleDateString([], {month:"short"})}</span><b>${d.getDate()}</b></div>
+    <div style="min-width:0;flex:1"><b>${esc(ev.title)}</b><br>
+      <span class="muted small">🕐 ${fmtTime(ev.starts_at)}${ev.location ? " · 📍 " + esc(ev.location) : ""} · by ${esc(P(ev.creator).name)}</span>
+      <div class="row wrap" style="margin-top:6px" id="rsvp-${ev.id}"></div>
+    </div>
+    ${(ev.creator === me.id || me.is_admin) ? `<button class="btn sm ghost" onclick="deleteEvent('${ev.id}')">🗑️</button>` : ""}
+  </div>`;
+}
+async function viewEvents(){
+  const y = evMonth.getFullYear(), mo = evMonth.getMonth();
+  const from = new Date(y, mo, 1), to = new Date(y, mo + 1, 1);
+  const { data: evs } = await sb.from("events").select("*").gte("starts_at", from.toISOString()).lt("starts_at", to.toISOString()).order("starts_at");
+  const { data: future } = await sb.from("events").select("*").gte("starts_at", new Date().toISOString()).order("starts_at").limit(10);
+  const all = [...(evs||[]), ...(future||[])];
+  await getProfiles(all.map(e => e.creator));
+  $("view").innerHTML = `
+    <div class="grid2">
+      <div class="card">
+        <div class="cal-head">
+          <button class="btn sm" onclick="evShift(-1)">←</button>
+          <b style="font-family:var(--font-display)">${evMonth.toLocaleDateString([], {month:"long", year:"numeric"})}</b>
+          <button class="btn sm" onclick="evShift(1)">→</button>
+        </div>
+        <div id="ev-cal"></div>
+        <div class="divider"></div>
+        <button class="btn primary" style="width:100%" onclick="openEventModal()">＋ New event</button>
+      </div>
+      <div class="card"><h3>Upcoming</h3>
+        ${(future||[]).length ? future.map(eventRowHtml).join('<div class="divider"></div>') : '<div class="empty"><span class="big">🗓️</span>Nothing planned yet.</div>'}
+      </div>
+    </div>
+    ${(evs||[]).length ? `<div class="card"><h3>In ${evMonth.toLocaleDateString([], {month:"long"})}</h3>${evs.map(eventRowHtml).join('<div class="divider"></div>')}</div>` : ""}`;
+  renderMiniCalendar($("ev-cal"), evMonth).then(() => { $("ev-cal").querySelector(".cal-head")?.remove(); });
+  [...new Set(all.map(e => e.id))].forEach(loadRsvps);
+}
+function evShift(n){ evMonth = new Date(evMonth.getFullYear(), evMonth.getMonth() + n, 1); viewEvents(); }
+async function loadRsvps(eventId){
+  const boxes = document.querySelectorAll(`#rsvp-${CSS.escape(eventId)}`);
+  if (!boxes.length) return;
+  const { data: rs } = await sb.from("event_rsvps").select("*").eq("event_id", eventId);
+  const count = (resp) => (rs||[]).filter(r => r.response === resp).length;
+  const mine = (rs||[]).find(r => r.user_id === me.id)?.response;
+  const btn = (resp, label) => `<button class="react ${mine === resp ? "mine" : ""}" onclick="rsvp('${eventId}','${resp}')">${label} ${count(resp) || ""}</button>`;
+  boxes.forEach(b => b.innerHTML = btn("yes","✅ Going") + btn("maybe","🤔 Maybe") + btn("no","❌ Can't"));
+}
+async function rsvp(eventId, response){
+  const { error } = await sb.from("event_rsvps").upsert({ event_id: eventId, user_id: me.id, response });
+  if (error) return toast(error.message, "err");
+  loadRsvps(eventId);
+}
+function openEventModal(){
+  const today = new Date(); today.setMinutes(0);
+  const iso = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  openModal(`<h3>New event</h3>
+    <div class="field"><label>Title</label><input id="ev-title" placeholder="Friday demo & pizza"></div>
+    <div class="field"><label>Starts</label><input id="ev-start" type="datetime-local" value="${iso}"></div>
+    <div class="field"><label>Location (optional)</label><input id="ev-loc" placeholder="Meeting room / Zoom / the roof"></div>
+    <div class="field"><label>Description (optional)</label><textarea id="ev-desc"></textarea></div>
+    <div class="row" style="justify-content:flex-end"><button class="btn ghost" onclick="closeModal()">Cancel</button>
+    <button class="btn primary" onclick="createEvent()">Create event</button></div>`);
+}
+async function createEvent(){
+  const title = $("ev-title").value.trim(), start = $("ev-start").value;
+  if (!title || !start) return toast("Title and start time are required.", "err");
+  const { error } = await sb.from("events").insert({
+    creator: me.id, title, location: $("ev-loc").value.trim(),
+    description: $("ev-desc").value.trim(), starts_at: new Date(start).toISOString(),
+  });
+  if (error) return toast(error.message, "err");
+  closeModal(); toast("Event created 🎉", "ok");
+  const { data: everyone } = await sb.from("profiles").select("id").eq("approved", true);
+  notify((everyone||[]).map(p => p.id), "event", `📅 New event: ${title} — ${fmtDT(start)}`, "#/events");
+  viewEvents();
+}
+async function deleteEvent(id){
+  if (!confirm("Delete this event?")) return;
+  await sb.from("events").delete().eq("id", id);
+  toast("Event deleted", "ok"); viewEvents();
+}
+
+/* ============================ POLLS ============================ */
+async function viewPolls(){
+  const { data: polls } = await sb.from("polls").select("*").order("created_at", { ascending: false }).limit(25);
+  await getProfiles((polls||[]).map(p => p.creator));
+  $("view").innerHTML = `
+    <div class="card"><div class="spread"><h3>◔ Polls</h3><button class="btn primary sm" onclick="openPollModal()">＋ New poll</button></div>
+    <p class="muted small">Anyone can create a poll. One vote per person; the creator or admin can close it.</p></div>
+    <div id="poll-list">${(polls||[]).length ? "" : '<div class="empty"><span class="big">🗳️</span>No polls yet. Ask the team something!</div>'}</div>`;
+  const list = $("poll-list");
+  for (const p of polls || []){
+    const card = document.createElement("div");
+    card.className = "card"; list.appendChild(card);
+    renderPollInto(card, p, true);
+  }
+}
+async function renderPollInto(container, poll, full=false){
+  const { data: votes } = await sb.from("poll_votes").select("*").eq("poll_id", poll.id);
+  const total = (votes||[]).length;
+  const mine = (votes||[]).find(v => v.user_id === me.id);
+  const counts = poll.options.map((_, i) => (votes||[]).filter(v => v.option_index === i).length);
+  const done = poll.closed || false;
+  container.innerHTML = `
+    ${full ? `<div class="spread"><b>${esc(poll.question)}</b>
+      ${(poll.creator === me.id || me.is_admin) ? `<div class="row">${done ? "" : `<button class="btn sm ghost" onclick="closePoll('${poll.id}')">Close</button>`}<button class="btn sm ghost" onclick="deletePoll('${poll.id}')">🗑️</button></div>` : (done ? '<span class="chip">closed</span>' : "")}
+    </div><span class="muted small">by ${esc(P(poll.creator).name)} · ${ago(poll.created_at)}${done ? " · closed" : ""}</span>`
+    : `<b>${esc(poll.question)}</b>`}
+    ${poll.options.map((opt, i) => {
+      const pct = total ? Math.round(counts[i] / total * 100) : 0;
+      const show = mine || done;
+      return `<button class="poll-opt ${mine && mine.option_index === i ? "voted" : ""} ${done ? "done" : ""}"
+        ${done ? "" : `onclick="votePoll('${poll.id}', ${i})"`}>
+        <span class="fill" style="width:${show ? pct : 0}%"></span>
+        <span class="lab"><span>${mine && mine.option_index === i ? "● " : ""}${esc(opt)}</span><span class="mono muted">${show ? pct + "% (" + counts[i] + ")" : ""}</span></span>
+      </button>`; }).join("")}
+    <p class="muted small" style="margin-top:8px">${total} vote${total === 1 ? "" : "s"}${!mine && !done ? " · tap an option to vote" : ""}</p>`;
+}
+async function votePoll(pollId, idx){
+  const { error } = await sb.from("poll_votes").upsert({ poll_id: pollId, user_id: me.id, option_index: idx });
+  if (error) return toast(error.message, "err");
+  if (currentRoute === "polls") viewPolls(); else viewHome();
+}
+function openPollModal(){
+  openModal(`<h3>New poll</h3>
+    <div class="field"><label>Question</label><input id="poll-q" placeholder="Where should we have the summer party?"></div>
+    <div class="field"><label>Options (one per line, 2–6)</label><textarea id="poll-opts" placeholder="The beach&#10;Rooftop bar&#10;Bowling"></textarea></div>
+    <div class="row" style="justify-content:flex-end"><button class="btn ghost" onclick="closeModal()">Cancel</button>
+    <button class="btn primary" onclick="createPoll()">Create poll</button></div>`);
+}
+async function createPoll(){
+  const q = $("poll-q").value.trim();
+  const opts = $("poll-opts").value.split("\n").map(s => s.trim()).filter(Boolean).slice(0, 6);
+  if (!q || opts.length < 2) return toast("A question and at least 2 options are required.", "err");
+  const { error } = await sb.from("polls").insert({ creator: me.id, question: q, options: opts });
+  if (error) return toast(error.message, "err");
+  closeModal(); toast("Poll created 🗳️", "ok");
+  const { data: everyone } = await sb.from("profiles").select("id").eq("approved", true);
+  notify((everyone||[]).map(p => p.id), "poll", `🗳️ New poll: ${q}`, "#/polls");
+  viewPolls();
+}
+async function closePoll(id){ await sb.from("polls").update({ closed: true }).eq("id", id); viewPolls(); }
+async function deletePoll(id){ if (confirm("Delete this poll?")){ await sb.from("polls").delete().eq("id", id); viewPolls(); } }
+
+/* ============================ GALLERY ============================ */
+async function viewGallery(){
+  const { data: items } = await sb.from("gallery_items").select("*").order("created_at", { ascending: false }).limit(80);
+  await getProfiles((items||[]).map(i => i.uploader));
+  $("view").innerHTML = `
+    <div class="card"><div class="spread"><h3>▣ Team gallery</h3>
+      <button class="btn primary sm" onclick="pickFile('image/*', f => galleryUpload(f))">＋ Upload photo</button></div>
+      <p class="muted small">Photos everyone on the team can enjoy. Tap to view full size.</p></div>
+    ${(items||[]).length ? `<div class="gal-grid">${items.map(it => `
+      <button class="gal-item" onclick="showLightbox('${esc(it.image_url)}', '${esc((it.caption ? it.caption + " — " : "") + P(it.uploader).name)}')">
+        <img src="${esc(it.image_url)}" loading="lazy" alt="${esc(it.caption)}">
+        ${it.caption || true ? `<span class="cap">${esc(it.caption || "")} <span style="opacity:.75">· ${esc(P(it.uploader).name)}</span>${(it.uploader === me.id || me.is_admin) ? ` <span onclick="event.stopPropagation();deleteGalleryItem('${it.id}')" style="float:right">🗑️</span>` : ""}</span>` : ""}
+      </button>`).join("")}</div>`
+    : '<div class="empty"><span class="big">📷</span>No photos yet. Upload the first one!</div>'}`;
+}
+async function galleryUpload(file){
+  const caption = prompt("Caption (optional):") || "";
+  toast("Uploading…");
+  try {
+    const url = await uploadFile("uploads", file);
+    const { error } = await sb.from("gallery_items").insert({ uploader: me.id, image_url: url, caption });
+    if (error) throw error;
+    toast("Added to the gallery 🖼️", "ok"); viewGallery();
+  } catch(e){ toast(e.message, "err"); }
+}
+async function deleteGalleryItem(id){
+  if (!confirm("Remove this photo?")) return;
+  await sb.from("gallery_items").delete().eq("id", id);
+  viewGallery();
+}
+
+/* ============================ GAMES ============================ */
+const GAMES = {
+  snake:   { name: "Snake",     ico: "🐍", desc: "Swipe or arrows", higher: true },
+  g2048:   { name: "2048",      ico: "🔢", desc: "Merge the tiles", higher: true },
+  memory:  { name: "Memory",    ico: "🃏", desc: "Fewest moves wins", higher: false },
+  reaction:{ name: "Reaction",  ico: "⚡", desc: "Fastest ms wins", higher: false },
+};
+let gameLoop = null, gameCleanup = null;
+function stopGame(){
+  if (gameLoop) { clearInterval(gameLoop); cancelAnimationFrame(gameLoop); gameLoop = null; }
+  if (gameCleanup) { gameCleanup(); gameCleanup = null; }
+}
+async function viewGames(){
+  $("view").innerHTML = `
+    <div class="game-grid">${Object.entries(GAMES).map(([k, g]) =>
+      `<button class="game-tile" onclick="openGame('${k}')"><span class="ico">${g.ico}</span><b>${g.name}</b><span>${g.desc}</span></button>`).join("")}
+    </div>
+    <div class="card" style="margin-top:14px"><h3>🏆 Leaderboards</h3><div class="grid2" id="lb-all"></div></div>`;
+  const box = $("lb-all");
+  for (const k of Object.keys(GAMES)){
+    const d = document.createElement("div");
+    d.innerHTML = `<div class="eyebrow">${GAMES[k].ico} ${GAMES[k].name}</div><div id="lb-${k}" class="small muted">Loading…</div>`;
+    box.appendChild(d);
+    renderLeaderboard(k);
+  }
+}
+async function renderLeaderboard(game){
+  const el = $(`lb-${game}`); if (!el) return;
+  const { data } = await sb.from("game_scores").select("*").eq("game", game)
+    .order("score", { ascending: !GAMES[game].higher }).limit(5);
+  await getProfiles((data||[]).map(s => s.user_id));
+  el.innerHTML = (data||[]).length ? data.map((s, i) => `
+    <div class="lb-row"><span class="rank">${["🥇","🥈","🥉"][i] || "#" + (i+1)}</span>
+    ${avatarHtml(P(s.user_id), "avatar sm")}<span>${esc(P(s.user_id).name)}</span>
+    <span class="score">${s.score}${game === "reaction" ? " ms" : game === "memory" ? " moves" : ""}</span></div>`).join("")
+  : '<div class="muted small" style="padding:6px 0">No scores yet — be the first!</div>';
+}
+async function saveScore(game, score){
+  const better = GAMES[game].higher ? (a, b) => a > b : (a, b) => a < b;
+  const { data: old } = await sb.from("game_scores").select("score").eq("user_id", me.id).eq("game", game);
+  if (!old || !old.length){
+    await sb.from("game_scores").insert({ user_id: me.id, game, score });
+    toast(`New personal best: ${score}! 🏅`, "ok");
+  } else if (better(score, old[0].score)){
+    await sb.from("game_scores").update({ score, updated_at: new Date().toISOString() }).eq("user_id", me.id).eq("game", game);
+    toast(`New personal best: ${score}! 🏅`, "ok");
+  }
+  renderLeaderboard(game);
+}
+function gameStage(k, extra=""){
+  $("view").innerHTML = `
+    <div class="card"><div class="spread"><h3>${GAMES[k].ico} ${GAMES[k].name}</h3>
+      <button class="btn sm ghost" onclick="stopGame();viewGames()">← All games</button></div>
+      <div id="game-stage">${extra}</div></div>
+    <div class="card"><h3>🏆 Top 5</h3><div id="lb-${k}"></div></div>`;
+  renderLeaderboard(k);
+}
+function openGame(k){
+  stopGame();
+  if (k === "snake") gameSnake();
+  else if (k === "g2048") game2048();
+  else if (k === "memory") gameMemory();
+  else if (k === "reaction") gameReaction();
+}
+/* swipe helper */
+function onSwipe(el, cb){
+  let sx = 0, sy = 0;
+  const ts = (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; };
+  const te = (e) => {
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+    cb(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"));
+  };
+  el.addEventListener("touchstart", ts, { passive: true });
+  el.addEventListener("touchend", te, { passive: true });
+  return () => { el.removeEventListener("touchstart", ts); el.removeEventListener("touchend", te); };
+}
+/* ---- Snake ---- */
+function gameSnake(){
+  gameStage("snake", `<div class="game-hud"><span>Score: <b id="g-score">0</b></span><button class="btn sm" onclick="openGame('snake')">Restart</button></div>
+    <canvas id="game-canvas" width="320" height="320"></canvas><p class="muted small">Swipe on the board or use arrow keys.</p>`);
+  const cv = $("game-canvas"), cx = cv.getContext("2d"), N = 16, S = 320 / N;
+  let snake = [{x:8,y:8}], dir = {x:1,y:0}, next = dir, food = null, score = 0, dead = false;
+  const place = () => { do { food = { x: Math.floor(Math.random()*N), y: Math.floor(Math.random()*N) }; } while (snake.some(s => s.x===food.x && s.y===food.y)); };
+  place();
+  const key = (e) => {
+    const m = { ArrowUp:[0,-1], ArrowDown:[0,1], ArrowLeft:[-1,0], ArrowRight:[1,0] }[e.key];
+    if (m){ e.preventDefault(); if (m[0] !== -dir.x || m[1] !== -dir.y) next = { x: m[0], y: m[1] }; }
+  };
+  window.addEventListener("keydown", key);
+  const offSwipe = onSwipe(cv, (d) => {
+    const m = { up:[0,-1], down:[0,1], left:[-1,0], right:[1,0] }[d];
+    if (m[0] !== -dir.x || m[1] !== -dir.y) next = { x: m[0], y: m[1] };
+  });
+  gameCleanup = () => { window.removeEventListener("keydown", key); offSwipe(); };
+  gameLoop = setInterval(() => {
+    if (dead) return;
+    dir = next;
+    const h = { x: (snake[0].x + dir.x + N) % N, y: (snake[0].y + dir.y + N) % N };
+    if (snake.some(s => s.x === h.x && s.y === h.y)){
+      dead = true; saveScore("snake", score);
+      cx.fillStyle = "rgba(5,8,15,.7)"; cx.fillRect(0,0,320,320);
+      cx.fillStyle = "#e8edf7"; cx.font = "600 22px 'Space Grotesk'"; cx.textAlign = "center";
+      cx.fillText("Game over — " + score, 160, 155);
+      cx.font = "13px Inter"; cx.fillStyle = "#8a94ad"; cx.fillText("Tap Restart to go again", 160, 180);
+      return;
+    }
+    snake.unshift(h);
+    if (h.x === food.x && h.y === food.y){ score += 10; $("g-score").textContent = score; place(); }
+    else snake.pop();
+    cx.fillStyle = "#0a0e19"; cx.fillRect(0,0,320,320);
+    cx.fillStyle = "#ffb454"; cx.beginPath(); cx.arc(food.x*S+S/2, food.y*S+S/2, S/2.6, 0, 7); cx.fill();
+    snake.forEach((s, i) => { cx.fillStyle = i ? "#1fae9d" : "#2dd4bf"; cx.fillRect(s.x*S+1, s.y*S+1, S-2, S-2); });
+  }, 110);
+}
+/* ---- 2048 ---- */
+function game2048(){
+  gameStage("g2048", `<div class="game-hud"><span>Score: <b id="g-score">0</b></span><button class="btn sm" onclick="openGame('g2048')">Restart</button></div>
+    <div class="g2048" id="g2048"></div><p class="muted small">Swipe or use arrow keys to merge tiles.</p>`);
+  let grid = Array(16).fill(0), score = 0, over = false;
+  const colors = {2:"#232e52",4:"#2a3a66",8:"#1fae9d",16:"#2dd4bf",32:"#ffb454",64:"#ff9f2e",128:"#ff6b6b",256:"#e455a0",512:"#a06bff",1024:"#6b8cff",2048:"#ffd700"};
+  const spawn = () => { const empty = grid.map((v,i)=>v?null:i).filter(v=>v!==null); if (empty.length) grid[empty[Math.floor(Math.random()*empty.length)]] = Math.random() < .9 ? 2 : 4; };
+  spawn(); spawn();
+  const draw = () => { $("g2048").innerHTML = grid.map(v => `<div class="t" style="${v ? `background:${colors[v]||"#fff"};color:${v>=8?"#04211d":"var(--text)"};font-size:${v>=1024?16:v>=128?19:22}px` : ""}">${v || ""}</div>`).join(""); $("g-score").textContent = score; };
+  const slide = (line) => {
+    let a = line.filter(Boolean);
+    for (let i = 0; i < a.length - 1; i++) if (a[i] === a[i+1]){ a[i] *= 2; score += a[i]; a.splice(i+1, 1); }
+    while (a.length < 4) a.push(0);
+    return a;
+  };
+  const move = (d) => {
+    if (over) return;
+    const g = [...grid]; const idx = (r, c) => r * 4 + c;
+    for (let r = 0; r < 4; r++){
+      let line = [];
+      for (let c = 0; c < 4; c++) line.push(d === "left" ? grid[idx(r,c)] : d === "right" ? grid[idx(r,3-c)] : d === "up" ? grid[idx(c,r)] : grid[idx(3-c,r)]);
+      line = slide(line);
+      for (let c = 0; c < 4; c++){
+        if (d === "left") grid[idx(r,c)] = line[c];
+        else if (d === "right") grid[idx(r,3-c)] = line[c];
+        else if (d === "up") grid[idx(c,r)] = line[c];
+        else grid[idx(3-c,r)] = line[c];
+      }
+    }
+    if (g.join() !== grid.join()){ spawn(); draw(); }
+    const stuck = grid.every(Boolean) && !grid.some((v, i) => (i % 4 < 3 && grid[i+1] === v) || (i < 12 && grid[i+4] === v));
+    if (stuck){ over = true; saveScore("g2048", score); toast("No more moves — final score " + score); }
+  };
+  const key = (e) => { const d = { ArrowLeft:"left", ArrowRight:"right", ArrowUp:"up", ArrowDown:"down" }[e.key]; if (d){ e.preventDefault(); move(d); } };
+  window.addEventListener("keydown", key);
+  const offSwipe = onSwipe($("g2048"), move);
+  gameCleanup = () => { window.removeEventListener("keydown", key); offSwipe(); };
+  draw();
+}
+/* ---- Memory ---- */
+function gameMemory(){
+  const faces = ["🍕","🚀","🐙","🎧","🌵","⚽","🍩","🦊"];
+  const deck = [...faces, ...faces].sort(() => Math.random() - .5);
+  gameStage("memory", `<div class="game-hud"><span>Moves: <b id="g-score">0</b></span><span>Pairs: <b id="g-pairs">0</b>/8</span><button class="btn sm" onclick="openGame('memory')">Restart</button></div>
+    <div class="mem-grid" id="mem-grid">${deck.map((f, i) => `<button class="mem-card" data-i="${i}">​</button>`).join("")}</div>`);
+  let open = [], moves = 0, pairs = 0, lock = false;
+  $("mem-grid").querySelectorAll(".mem-card").forEach(card => card.onclick = () => {
+    if (lock || card.classList.contains("flip") || card.classList.contains("done")) return;
+    const i = +card.dataset.i;
+    card.textContent = deck[i]; card.classList.add("flip");
+    open.push({ card, i });
+    if (open.length === 2){
+      moves++; $("g-score").textContent = moves; lock = true;
+      const [a, b] = open;
+      setTimeout(() => {
+        if (deck[a.i] === deck[b.i]){
+          a.card.classList.add("done"); b.card.classList.add("done");
+          pairs++; $("g-pairs").textContent = pairs;
+          if (pairs === 8){ saveScore("memory", moves); toast(`Solved in ${moves} moves! 🧠`, "ok"); }
+        } else {
+          [a, b].forEach(o => { o.card.classList.remove("flip"); o.card.textContent = "​"; });
+        }
+        open = []; lock = false;
+      }, deck[a.i] === deck[b.i] ? 250 : 650);
+    }
+  });
+}
+/* ---- Reaction ---- */
+function gameReaction(){
+  gameStage("reaction", `<div class="game-hud"><span>Best today: <b id="g-score">—</b></span></div>
+    <button class="reaction-pad" id="rx">Tap to start</button>
+    <p class="muted small">Wait for green, then tap as fast as you can. 3 rounds, best time counts.</p>`);
+  const pad = $("rx");
+  let state = "idle", t0 = 0, timer = null, best = Infinity, round = 0;
+  const arm = () => {
+    state = "wait"; pad.style.background = "var(--danger)"; pad.textContent = "Wait for green…";
+    timer = setTimeout(() => { state = "go"; t0 = performance.now(); pad.style.background = "var(--ok)"; pad.textContent = "TAP!"; }, 900 + Math.random() * 2200);
+  };
+  pad.onclick = () => {
+    if (state === "idle"){ round = 0; best = Infinity; arm(); }
+    else if (state === "wait"){ clearTimeout(timer); pad.style.background = "var(--amber)"; pad.textContent = "Too early! Tap to retry round " + (round + 1); state = "idle2"; }
+    else if (state === "idle2"){ arm(); }
+    else if (state === "go"){
+      const ms = Math.round(performance.now() - t0);
+      best = Math.min(best, ms); round++;
+      $("g-score").textContent = best + " ms";
+      if (round >= 3){
+        state = "idle"; pad.style.background = "var(--teal)"; pad.textContent = `Best: ${best} ms — tap to play again`;
+        saveScore("reaction", best);
+      } else { pad.style.background = "var(--surface3)"; pad.style.color = "var(--text)"; pad.textContent = `${ms} ms — tap for round ${round + 1}`; state = "idle2"; }
+    }
+  };
+  gameCleanup = () => clearTimeout(timer);
+}
+
+/* ============================ MEMBERS ============================ */
+async function viewMembers(){
+  const { data: people } = await sb.from("profiles").select("*").eq("approved", true).order("name");
+  $("view").innerHTML = `<div class="card"><h3>☺ Members (${(people||[]).length})</h3>
+    ${(people||[]).map(p => `
+      <div class="member-row">
+        ${avatarHtml(p)}
+        <div class="meta"><b>${esc(p.name)} ${p.is_admin ? '<span class="chip amber" style="padding:1px 7px;font-size:10.5px">admin</span>' : ""}${p.id === me.id ? '<span class="chip teal" style="padding:1px 7px;font-size:10.5px">you</span>' : ""}</b>
+        <span>${esc(p.status || p.bio || "")}</span></div>
+        ${p.id !== me.id ? `<button class="btn sm" onclick="startChatWith('${p.id}')">✉ Message</button>` : ""}
+        <button class="btn sm ghost" onclick="showMember('${p.id}')">View</button>
+      </div>`).join("")}</div>`;
+}
+function startChatWith(id){ go("messages"); setTimeout(() => openChat(id), 350); }
+async function showMember(id){
+  await getProfiles([id]);
+  const p = P(id);
+  openModal(`<div style="text-align:center">
+    ${avatarHtml(p, "avatar xl")}
+    <h3 style="margin-top:12px;justify-content:center">${esc(p.name)} ${p.is_admin ? "✦" : ""}</h3>
+    ${p.status ? `<p class="chip teal">${esc(p.status)}</p>` : ""}
+    <p class="muted" style="margin-top:10px;white-space:pre-wrap">${esc(p.bio || "No bio yet.")}</p>
+    <p class="muted small mono" style="margin-top:8px">member since ${fmtDate(p.created_at)}</p>
+    <div class="row" style="justify-content:center;margin-top:14px">
+      ${id !== me.id ? `<button class="btn primary" onclick="closeModal();startChatWith('${id}')">✉ Message</button>` : ""}
+      <button class="btn ghost" onclick="closeModal()">Close</button>
+    </div></div>`);
+}
+
+/* ============================ PROFILE ============================ */
+async function viewProfile(){
+  $("view").innerHTML = `
+    <div class="card" style="text-align:center">
+      ${avatarHtml(me, "avatar xl")}
+      <div style="margin-top:10px"><button class="btn sm" onclick="pickFile('image/*', f => changeAvatar(f))">📷 Change avatar</button></div>
+    </div>
+    <div class="card">
+      <div class="field" style="margin-bottom:12px"><label class="eyebrow">Name</label><input id="pf-name" value="${esc(me.name)}"></div>
+      <div class="field" style="margin-bottom:12px"><label class="eyebrow">Status (short & sweet)</label><input id="pf-status" maxlength="60" value="${esc(me.status || "")}" placeholder="☕ Coffee first, questions later"></div>
+      <div class="field" style="margin-bottom:12px"><label class="eyebrow">Bio</label><textarea id="pf-bio" placeholder="Tell the team about yourself…">${esc(me.bio || "")}</textarea></div>
+      <button class="btn primary" onclick="saveProfile()">Save profile</button>
+    </div>
+    <div class="card"><h3>Account</h3>
+      <p class="muted small">Signed in as <b>${esc(me.email || "")}</b>${me.is_admin ? " · you are the admin ✦" : ""}</p>
+      <div class="row wrap" style="margin-top:10px">
+        <button class="btn" onclick="changePassword()">Change password</button>
+        <button class="btn danger" onclick="doLogout()">Sign out</button>
+      </div>
+    </div>`;
+}
+async function changeAvatar(file){
+  toast("Uploading avatar…");
+  try {
+    const url = await uploadFile("avatars", file);
+    const { error } = await sb.from("profiles").update({ avatar_url: url }).eq("id", me.id);
+    if (error) throw error;
+    me.avatar_url = url; profileCache[me.id] = me;
+    document.querySelector("#topbar-avatar")?.replaceWith(Object.assign(document.createElement("span"), { id: "topbar-avatar" }));
+    $("topbar-avatar").outerHTML = avatarHtml(me, "avatar sm").replace('class="avatar sm"', 'class="avatar sm" id="topbar-avatar"');
+    toast("Avatar updated ✨", "ok"); viewProfile();
+  } catch(e){ toast(e.message, "err"); }
+}
+async function saveProfile(){
+  const name = $("pf-name").value.trim();
+  if (!name) return toast("Name can't be empty.", "err");
+  const { error } = await sb.from("profiles").update({ name, status: $("pf-status").value.trim(), bio: $("pf-bio").value.trim() }).eq("id", me.id);
+  if (error) return toast(error.message, "err");
+  Object.assign(me, { name, status: $("pf-status").value.trim(), bio: $("pf-bio").value.trim() });
+  profileCache[me.id] = me;
+  toast("Profile saved ✅", "ok");
+}
+async function changePassword(){
+  const p = prompt("New password (min 6 characters):");
+  if (!p) return;
+  if (p.length < 6) return toast("Too short — at least 6 characters.", "err");
+  const { error } = await sb.auth.updateUser({ password: p });
+  toast(error ? error.message : "Password changed 🔒", error ? "err" : "ok");
+}
+
+/* ============================ ADMIN ============================ */
+async function adminCall(action, extra={}){
+  const { data: s } = await sb.auth.getSession();
+  const res = await fetch("/api/intranet", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + s.session.access_token },
+    body: JSON.stringify({ action, ...extra }),
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(j.error || "Server error");
+  return j;
+}
+async function viewAdmin(){
+  if (!me.is_admin) return go("home");
+  const [{ data: pending }, { data: members }, counts] = await Promise.all([
+    sb.from("profiles").select("*").eq("approved", false).order("created_at"),
+    sb.from("profiles").select("*").eq("approved", true).order("name"),
+    Promise.all(["posts","messages","events","gallery_items"].map(t => sb.from(t).select("id", { count: "exact", head: true }))),
+  ]);
+  $("view").innerHTML = `
+    <div class="card"><h3>📊 At a glance</h3><div class="stat-grid">
+      <div class="stat"><b>${(members||[]).length}</b><span>members</span></div>
+      <div class="stat"><b>${(pending||[]).length}</b><span>pending</span></div>
+      <div class="stat"><b>${counts[0].count || 0}</b><span>posts</span></div>
+      <div class="stat"><b>${counts[1].count || 0}</b><span>messages</span></div>
+      <div class="stat"><b>${counts[2].count || 0}</b><span>events</span></div>
+      <div class="stat"><b>${counts[3].count || 0}</b><span>photos</span></div>
+    </div></div>
+    <div class="card"><h3>⏳ Pending approval ${pending && pending.length ? `<span class="chip amber">${pending.length}</span>` : ""}</h3>
+      ${(pending||[]).length ? pending.map(p => `
+        <div class="member-row">${avatarHtml(p)}
+          <div class="meta"><b>${esc(p.name)}</b><span>${esc(p.email || "")} · registered ${ago(p.created_at)}</span></div>
+          <button class="btn sm primary" onclick="adminApprove('${p.id}')">Approve</button>
+          <button class="btn sm danger" onclick="adminReject('${p.id}', '${esc(p.name)}')">Reject</button>
+        </div>`).join("") : '<p class="muted small">No one is waiting. 🎉</p>'}
+    </div>
+    <div class="card"><h3>📢 Announcement</h3>
+      <p class="muted small">Sends a notification to every approved member.</p>
+      <textarea id="adm-broadcast" placeholder="Pizza in the kitchen at 12! 🍕" style="margin-top:8px"></textarea>
+      <button class="btn amber" style="margin-top:8px" onclick="adminBroadcast()">Send to everyone</button>
+    </div>
+    <div class="card"><h3>☺ Manage members</h3>
+      ${(members||[]).map(p => `
+        <div class="member-row">${avatarHtml(p)}
+          <div class="meta"><b>${esc(p.name)} ${p.is_admin ? "✦" : ""}</b><span>${esc(p.email || "")}</span></div>
+          ${p.id === me.id ? '<span class="chip teal">you</span>' : `
+            <button class="btn sm" onclick="adminToggle('${p.id}')">${p.is_admin ? "Remove admin" : "Make admin"}</button>
+            <button class="btn sm danger" onclick="adminDelete('${p.id}', '${esc(p.name)}')">Remove</button>`}
+        </div>`).join("")}
+    </div>`;
+}
+async function adminApprove(id){
+  try { await adminCall("approve_user", { user_id: id }); toast("Approved ✅", "ok"); refreshCounters(); viewAdmin(); }
+  catch(e){ toast(e.message, "err"); }
+}
+async function adminReject(id, name){
+  if (!confirm(`Reject and delete ${name}'s account? This can't be undone.`)) return;
+  try { await adminCall("reject_user", { user_id: id }); toast("Rejected", "ok"); refreshCounters(); viewAdmin(); }
+  catch(e){ toast(e.message, "err"); }
+}
+async function adminDelete(id, name){
+  if (!confirm(`Remove ${name} and ALL their content? This can't be undone.`)) return;
+  try { await adminCall("delete_user", { user_id: id }); toast("Member removed", "ok"); viewAdmin(); }
+  catch(e){ toast(e.message, "err"); }
+}
+async function adminToggle(id){
+  try { await adminCall("toggle_admin", { user_id: id }); toast("Updated", "ok"); delete profileCache[id]; viewAdmin(); }
+  catch(e){ toast(e.message, "err"); }
+}
+async function adminBroadcast(){
+  const msg = $("adm-broadcast").value.trim();
+  if (!msg) return toast("Write the announcement first.");
+  try { const r = await adminCall("broadcast", { message: msg }); toast(`Sent to ${r.sent} member${r.sent === 1 ? "" : "s"} 📢`, "ok"); $("adm-broadcast").value = ""; }
+  catch(e){ toast(e.message, "err"); }
+}
+
+/* ============================ INIT ============================ */
+(async function init(){
+  if (!sb){
+    $("auth-err").textContent = "Supabase is not configured yet — open index.html and paste your project URL and anon key at the top of the script (see readme.txt).";
+    return;
+  }
+  const { data } = await sb.auth.getSession();
+  if (data && data.session){
+    try { await afterLogin(data.session); } catch(e){ console.error(e); }
+  }
+  sb.auth.onAuthStateChange((event) => {
+    if (event === "PASSWORD_RECOVERY"){
+      const p = prompt("Set your new password (min 6 characters):");
+      if (p && p.length >= 6) sb.auth.updateUser({ password: p }).then(() => toast("Password updated 🔒", "ok"));
+    }
+  });
+})();
+</script>
+</body>
+</html>
