@@ -21,8 +21,8 @@
   --shadow:0 10px 30px rgba(0,0,0,.35);
 }
 *{box-sizing:border-box;margin:0;padding:0}
-html{-webkit-text-size-adjust:100%}
-body{background:var(--bg);color:var(--text);font-family:var(--font-body);font-size:15px;line-height:1.5;min-height:100vh}
+html{-webkit-text-size-adjust:100%;height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font-body);font-size:15px;line-height:1.5;height:100%;overflow:hidden;overscroll-behavior:none}
 body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
   background:radial-gradient(900px 500px at 85% -10%,rgba(45,212,191,.07),transparent 60%),
              radial-gradient(700px 450px at -10% 110%,rgba(255,180,84,.05),transparent 60%)}
@@ -53,9 +53,9 @@ textarea{resize:vertical;min-height:70px}
 .btn.icon{padding:8px;width:38px;height:38px}
 
 /* ---------- shell ---------- */
-#app{display:none;position:relative;z-index:1}
-.shell{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
-.sidebar{position:sticky;top:0;height:100vh;padding:18px 14px;border-right:1px solid var(--border);
+#app{display:none;position:relative;z-index:1;height:100%}
+.shell{display:grid;grid-template-columns:230px 1fr;height:100%}
+.sidebar{height:100%;overflow:auto;padding:18px 14px;border-right:1px solid var(--border);
   display:flex;flex-direction:column;gap:4px;background:rgba(13,18,32,.6);backdrop-filter:blur(8px)}
 .brand{display:flex;align-items:center;gap:10px;padding:6px 10px 18px;font-family:var(--font-display);font-weight:700;font-size:19px}
 .brand .dot{width:12px;height:12px;border-radius:4px;background:var(--teal);box-shadow:0 0 14px var(--teal)}
@@ -71,7 +71,7 @@ textarea{resize:vertical;min-height:70px}
 .side-clock{margin-top:auto;padding:12px;border-top:1px solid var(--border);font-family:var(--font-mono);color:var(--muted);font-size:12px;text-align:center}
 .side-clock b{display:block;color:var(--text);font-size:17px;letter-spacing:.06em}
 
-.main{min-width:0;display:flex;flex-direction:column}
+.main{min-width:0;display:flex;flex-direction:column;height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:10px;padding:12px 18px;
   background:rgba(13,18,32,.82);backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}
 .topbar h2{font-size:18px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -120,7 +120,7 @@ textarea{resize:vertical;min-height:70px}
 .avatar.xl{width:100px;height:100px;font-size:36px;border-radius:26px}
 
 /* ---------- auth ---------- */
-#auth{position:relative;z-index:1;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+#auth{position:relative;z-index:1;height:100%;overflow:auto;display:flex;align-items:center;justify-content:center;padding:20px}
 .auth-card{width:100%;max-width:400px;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:28px;box-shadow:var(--shadow)}
 .auth-card h1{font-size:26px;margin:12px 0 2px}
 .auth-card .field{margin-top:12px}
@@ -172,7 +172,7 @@ textarea{resize:vertical;min-height:70px}
 .emoji-pop button:hover{background:var(--surface3)}
 
 /* ---------- messages ---------- */
-.msg-layout{display:grid;grid-template-columns:270px 1fr;gap:14px;height:calc(100vh - 160px);min-height:420px}
+.msg-layout{display:grid;grid-template-columns:270px 1fr;gap:14px;height:calc(100vh - 160px);height:calc(100dvh - 160px);min-height:420px}
 .convo-list{overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:8px}
 .convo{display:flex;gap:10px;align-items:center;padding:9px 10px;border-radius:10px;cursor:pointer;border:none;background:none;width:100%;text-align:left;color:var(--text)}
 .convo:hover{background:var(--surface2)}
@@ -191,7 +191,7 @@ textarea{resize:vertical;min-height:70px}
 .chat-input{display:flex;gap:8px;padding:10px;border-top:1px solid var(--border);align-items:flex-end}
 .chat-input textarea{min-height:42px;max-height:120px;flex:1}
 @media (max-width:800px){
-  .msg-layout{grid-template-columns:1fr;height:calc(100vh - 210px)}
+  .msg-layout{grid-template-columns:1fr;height:calc(100vh - 210px);height:calc(100dvh - 210px)}
   .msg-layout.chat-open .convo-list{display:none}
   .msg-layout:not(.chat-open) .chat{display:none}
 }
@@ -397,8 +397,8 @@ textarea{resize:vertical;min-height:70px}
 /* =====================================================================
    CONFIG — paste your Supabase project values here (see readme.txt)
    ===================================================================== */
-const SUPABASE_URL = "https://tarknrmqzypdqutfpdhu.supabase.co";
-const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRhcmtucm1xenlwZHF1dGZwZGh1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQyNDY0MjEsImV4cCI6MjA5OTgyMjQyMX0.jpzIS5ju8HFbTErczZTmxoK7COxNIaocRXfdprMzwd4";
+const SUPABASE_URL = "PASTE-YOUR-PROJECT-URL-HERE";
+const SUPABASE_ANON_KEY = "PASTE-YOUR-ANON-KEY-HERE";
 /* ===================================================================== */
 
 const sb = window.supabase && SUPABASE_URL.startsWith("http")
@@ -1074,9 +1074,9 @@ function openEventModal(){
     <div class="field"><label>Location (optional)</label><input id="ev-loc" placeholder="Meeting room / Zoom / the roof"></div>
     <div class="field"><label>Description (optional)</label><textarea id="ev-desc"></textarea></div>
     <div class="row" style="justify-content:flex-end"><button class="btn ghost" onclick="closeModal()">Cancel</button>
-    <button class="btn primary" onclick="createEvent()">Create event</button></div>`);
+    <button class="btn primary" onclick="submitEvent()">Create event</button></div>`);
 }
-async function createEvent(){
+async function submitEvent(){
   const title = $("ev-title").value.trim(), start = $("ev-start").value;
   if (!title || !start) return toast("Title and start time are required.", "err");
   const { error } = await sb.from("events").insert({
