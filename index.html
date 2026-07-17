@@ -397,8 +397,8 @@ textarea{resize:vertical;min-height:70px}
 /* =====================================================================
    CONFIG — paste your Supabase project values here (see readme.txt)
    ===================================================================== */
-const SUPABASE_URL = "https://tarknrmqzypdqutfpdhu.supabase.co";
-const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRhcmtucm1xenlwZHF1dGZwZGh1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQyNDY0MjEsImV4cCI6MjA5OTgyMjQyMX0.jpzIS5ju8HFbTErczZTmxoK7COxNIaocRXfdprMzwd4";
+const SUPABASE_URL = "PASTE-YOUR-PROJECT-URL-HERE";
+const SUPABASE_ANON_KEY = "PASTE-YOUR-ANON-KEY-HERE";
 /* ===================================================================== */
 
 const sb = window.supabase && SUPABASE_URL.startsWith("http")
@@ -451,14 +451,25 @@ async function getProfiles(ids){
 }
 function P(id){ return profileCache[id] || { name: "Member", avatar_url: null }; }
 
-/* Real viewport height -> CSS var. Fixes Firefox Android, where 100dvh does not
-   track the collapsing toolbar; window.innerHeight does, in every mobile browser. */
+/* Real viewport height -> CSS var, so the bottom bar always sits at the visible
+   bottom. visualViewport.height is the source of truth (Firefox Android leaves
+   window.innerHeight stale when its toolbar collapses); a lightweight watchdog
+   catches engines that also fail to fire resize events. Only writes on change. */
+let _lastAppH = 0;
 function fitViewport(){
-  document.documentElement.style.setProperty("--app-h", window.innerHeight + "px");
+  const h = Math.round((window.visualViewport && window.visualViewport.height) || window.innerHeight);
+  if (h && h !== _lastAppH){
+    _lastAppH = h;
+    document.documentElement.style.setProperty("--app-h", h + "px");
+  }
 }
 window.addEventListener("resize", fitViewport);
 window.addEventListener("orientationchange", fitViewport);
-if (window.visualViewport) window.visualViewport.addEventListener("resize", fitViewport);
+if (window.visualViewport){
+  window.visualViewport.addEventListener("resize", fitViewport);
+  window.visualViewport.addEventListener("scroll", fitViewport);
+}
+setInterval(fitViewport, 250);
 fitViewport();
 
 /* ============================ AUTH ============================ */
