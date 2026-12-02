@@ -1,6 +1,11 @@
 ==============================================================
- HUBLIGHT INTRANET — SETUP GUIDE (Supabase + Vercel)
+ HUBLIGHT INTRANET v2 — SETUP GUIDE (Supabase + Vercel)
 ==============================================================
+
+ALREADY RUNNING v1?  Skip to "UPGRADING FROM v1" at the bottom.
+It's one SQL paste. The app keeps working until you run it; the
+v2-only features (Lounge, Kudos, pinned posts, birthdays, job
+titles) show an upgrade notice until then.
 
 Files in this repo:
   index.html        the whole app (single file SPA)
@@ -36,6 +41,10 @@ Open SQL Editor in Supabase, paste EVERYTHING between the
 BEGIN SQL / END SQL markers below, and click Run. It creates
 all tables, security policies, storage buckets and the
 "first user = admin" logic.
+
+THEN, in a new SQL Editor tab, also run the v2 upgrade script
+found under "UPGRADING FROM v1" at the bottom of this file.
+(Fresh installs need both scripts, in that order.)
 
 ---------------------------- BEGIN SQL ----------------------------
 
@@ -330,3 +339,94 @@ Troubleshooting:
   they can tap "Check again" or just sign in again.
 - Admin buttons say "server not configured": the two Vercel
   environment variables from step 5 are missing.
+
+==============================================================
+ UPGRADING FROM v1  (run once — safe to run again)
+==============================================================
+Supabase -> SQL Editor -> New query -> paste everything between
+the markers -> Run. Then reload the app. The Admin page shows
+"Database: v2" when it worked.
+
+------------------------- BEGIN v2 SQL -------------------------
+
+-- Posts: pinning (admin only, via the server) and edit marker
+alter table public.posts add column if not exists pinned boolean not null default false;
+alter table public.posts add column if not exists edited_at timestamptz;
+revoke update on public.posts from authenticated;
+grant update (content, edited_at) on public.posts to authenticated;
+
+-- Profiles: job title + birthday
+alter table public.profiles add column if not exists title text not null default '';
+alter table public.profiles add column if not exists birthday date;
+revoke update on public.profiles from authenticated;
+grant update (name, avatar_url, bio, status, title, birthday) on public.profiles to authenticated;
+
+-- Kudos: public thank-yous between members
+create table if not exists public.kudos (
+  id uuid primary key default gen_random_uuid(),
+  from_user uuid not null references public.profiles(id) on delete cascade,
+  to_user uuid not null references public.profiles(id) on delete cascade,
+  emoji text not null default '🌟',
+  message text not null,
+  created_at timestamptz not null default now(),
+  check (from_user <> to_user)
+);
+alter table public.kudos enable row level security;
+drop policy if exists "kudos read" on public.kudos;
+drop policy if exists "kudos insert" on public.kudos;
+drop policy if exists "kudos delete" on public.kudos;
+create policy "kudos read" on public.kudos for select using (public.is_approved());
+create policy "kudos insert" on public.kudos for insert
+  with check (public.is_approved() and from_user = auth.uid());
+create policy "kudos delete" on public.kudos for delete
+  using (from_user = auth.uid() or public.is_admin());
+
+-- Lounge: one shared team chat room
+create table if not exists public.lounge_messages (
+  id uuid primary key default gen_random_uuid(),
+  author uuid not null references public.profiles(id) on delete cascade,
+  content text not null default '',
+  image_url text,
+  created_at timestamptz not null default now()
+);
+alter table public.lounge_messages enable row level security;
+drop policy if exists "lounge read" on public.lounge_messages;
+drop policy if exists "lounge insert" on public.lounge_messages;
+drop policy if exists "lounge delete" on public.lounge_messages;
+create policy "lounge read" on public.lounge_messages for select using (public.is_approved());
+create policy "lounge insert" on public.lounge_messages for insert
+  with check (public.is_approved() and author = auth.uid());
+create policy "lounge delete" on public.lounge_messages for delete
+  using (author = auth.uid() or public.is_admin());
+
+-- Realtime for the new tables
+do $$ begin
+  alter publication supabase_realtime add table public.lounge_messages;
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter publication supabase_realtime add table public.kudos;
+exception when duplicate_object then null; end $$;
+
+-------------------------- END v2 SQL --------------------------
+
+What's new in v2:
+- Fresh design: light/dark/auto theme, 6 accent colours, new
+  icons, per-person avatar colours, smoother layout
+- Online presence dots + "online now" on the dashboard
+- Lounge: shared realtime team chat room
+- Kudos: thank teammates publicly, with a monthly top list
+- @mentions with autocomplete + notifications; **bold**,
+  _italic_, `code` and clickable links in posts and chats
+- Search everything (Ctrl/Cmd+K or the search button)
+- Wall: pinned posts (admin), edit posts, filters, load more,
+  live "new posts" bar, paste or drag-and-drop images
+- Messages: typing indicator, image previews, conversation filter
+- Events: tap a day, event details with attendee list, edit,
+  end time, "Add to calendar" (.ics download)
+- Polls show who voted; gallery multi-upload + swipeable viewer
+- Dashboard: weather (Open-Meteo, no key needed), world clocks,
+  personal task list, focus timer, birthdays, latest kudos
+- Games: Minesweeper and Breakout added (6 total)
+- Settings: theme, accent, weather city, world clocks,
+  desktop notifications, sound
+- Admin: pin posts, export members as CSV, database version

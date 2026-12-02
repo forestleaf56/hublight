@@ -1,6 +1,6 @@
 // api/intranet.js — Vercel serverless function for privileged admin actions.
 // Uses the Supabase SERVICE ROLE key (env var) and plain fetch: no npm deps needed.
-// Actions: approve_user, reject_user, delete_user, toggle_admin, broadcast
+// Actions: approve_user, reject_user, delete_user, toggle_admin, broadcast, pin_post
 
 const URLBASE = process.env.SUPABASE_URL;
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -56,7 +56,16 @@ module.exports = async (req, res) => {
     if (!caller.is_admin) return res.status(403).json({ error: "Admin only" });
 
     const body = typeof req.body === "object" && req.body ? req.body : JSON.parse(req.body || "{}");
-    const { action, user_id, message } = body;
+    const { action, user_id, message, post_id, pinned } = body;
+    const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (user_id && !UUID.test(user_id)) throw new Error("Invalid user_id");
+    if (post_id && !UUID.test(post_id)) throw new Error("Invalid post_id");
+
+    if (action === "pin_post") {
+      if (!post_id) throw new Error("post_id required");
+      await sb(`/rest/v1/posts?id=eq.${post_id}`, { method: "PATCH", body: JSON.stringify({ pinned: !!pinned }) });
+      return res.json({ ok: true, pinned: !!pinned });
+    }
 
     if (action === "approve_user") {
       if (!user_id) throw new Error("user_id required");
