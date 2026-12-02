@@ -1119,6 +1119,7 @@ function render(route){
   if (!TITLES[route] || (route === "admin" && !me.is_admin)) route = "home";
   currentRoute = route;
   stopGame(); closeTypingOut(); closeEmoji(); closeMention();
+  $("notif-pop").classList.remove("open");
   if (route !== "messages") activePeer = null;
   if (route === "lounge"){ loungeUnread = 0; setBadge("lounge", 0); refreshCounters(); }
   $("page-title").textContent = TITLES[route];
