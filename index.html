@@ -7,7 +7,7 @@
 <title>Hublight</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
 /* apply saved theme before first paint (no flash) */
@@ -560,7 +560,119 @@ const SUPABASE_URL = "https://tarknrmqzypdqutfpdhu.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRhcmtucm1xenlwZHF1dGZwZGh1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQyNDY0MjEsImV4cCI6MjA5OTgyMjQyMX0.jpzIS5ju8HFbTErczZTmxoK7COxNIaocRXfdprMzwd4";
 /* ===================================================================== */
 
-const sb = window.supabase && SUPABASE_URL.startsWith("http") ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+/* =====================================================================
+   LOCAL NETWORK ADAPTER — used when the page is served by `node api/intranet.js`.
+   Implements the part of the supabase-js API Hublight uses, against the LAN server.
+   ===================================================================== */
+const LAN = window.HUBLIGHT_LAN || null;
+function lanClient(){
+  const KEY = "hl-lan-session";
+  let session = null;
+  try { session = JSON.parse(localStorage.getItem(KEY) || "null"); } catch(e){}
+  const setSession = (s) => { session = s; try { s ? localStorage.setItem(KEY, JSON.stringify(s)) : localStorage.removeItem(KEY); } catch(e){} };
+  const authH = () => session ? { Authorization: "Bearer " + session.access_token } : {};
+  async function call(path, body, method="POST"){
+    try {
+      const r = await fetch(path, { method, headers: { "Content-Type": "application/json", ...authH() }, body: body === undefined ? undefined : JSON.stringify(body) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) return { data: null, error: { message: j.error || `Server error (${r.status})`, status: r.status } };
+      return { data: j.data ?? null, error: j.error || null, count: j.count ?? null };
+    } catch(e){ return { data: null, error: { message: "Can't reach the Hublight server on your network." } }; }
+  }
+  class Query {
+    constructor(table){ this.s = { table, op: "select", cols: "*", filters: [], or: [], order: [] }; }
+    select(cols, opts){ if (this.s.op === "select"){ this.s.cols = cols || "*"; if (opts){ this.s.count = opts.count || null; this.s.head = !!opts.head; } } else this.s.returning = true; return this; }
+    _f(c, op, v){ this.s.filters.push([c, op, v]); return this; }
+    eq(c, v){ return this._f(c, "eq", v); }   neq(c, v){ return this._f(c, "neq", v); }
+    gt(c, v){ return this._f(c, "gt", v); }   gte(c, v){ return this._f(c, "gte", v); }
+    lt(c, v){ return this._f(c, "lt", v); }   lte(c, v){ return this._f(c, "lte", v); }
+    in(c, v){ return this._f(c, "in", v); }   ilike(c, v){ return this._f(c, "ilike", v); }   like(c, v){ return this._f(c, "like", v); }
+    is(c, v){ return this._f(c, "is", v); }   not(c, op, v){ return this._f(c, "not." + op, v); }
+    or(str){ this.s.or.push(str); return this; }
+    order(c, o){ this.s.order.push([c, !o || o.ascending !== false]); return this; }
+    limit(n){ this.s.limit = n; return this; }
+    range(a, b){ this.s.range = [a, b]; return this; }
+    single(){ this.s.single = true; return this; }
+    maybeSingle(){ this.s.single = true; this.s.maybe = true; return this; }
+    insert(rows){ this.s.op = "insert"; this.s.rows = Array.isArray(rows) ? rows : [rows]; return this; }
+    upsert(rows){ this.s.op = "upsert"; this.s.rows = Array.isArray(rows) ? rows : [rows]; return this; }
+    update(patch){ this.s.op = "update"; this.s.patch = patch; return this; }
+    delete(){ this.s.op = "delete"; return this; }
+    then(ok, bad){ return call("/lan/q", this.s).then(ok, bad); }
+  }
+  /* realtime over Server-Sent Events */
+  const rt = { es: null, ready: false, chans: new Set(), presence: {} };
+  function matchFilter(f, row){ if (!f) return true; const m = f.match(/^(\w+)=eq\.(.*)$/); return !m || String((row || {})[m[1]]) === m[2]; }
+  function dispatch(m){
+    rt.chans.forEach(ch => ch.ls.forEach(l => {
+      if (m.kind === "change" && l.type === "postgres_changes" && l.cfg.table === m.table && (l.cfg.event === "*" || l.cfg.event === m.event) && matchFilter(l.cfg.filter, m.new || m.old))
+        l.cb({ eventType: m.event, new: m.new || {}, old: m.old || {} });
+      else if (m.kind === "broadcast" && l.type === "broadcast" && ch.name === m.channel && (!l.cfg.event || l.cfg.event === m.event))
+        l.cb({ event: m.event, payload: m.payload });
+      else if (m.kind === "presence" && l.type === "presence" && ch.name === m.channel) l.cb();
+    }));
+  }
+  function ensureStream(){
+    if (rt.es || !session) return;
+    rt.es = new EventSource("/lan/stream?token=" + encodeURIComponent(session.access_token));
+    rt.es.onopen = () => { rt.ready = true; rt.chans.forEach(c => c._joined()); };
+    rt.es.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch(err){ return; } if (m.kind === "presence") rt.presence[m.channel] = m.keys || []; dispatch(m); };
+    rt.es.onerror = () => { rt.ready = false; };   // EventSource reconnects by itself
+  }
+  return {
+    from: (t) => new Query(t),
+    auth: {
+      async getSession(){
+        if (!session) return { data: { session: null } };
+        const r = await call("/lan/auth/user", undefined, "GET");
+        if (r.error && r.error.status === 401){ setSession(null); return { data: { session: null } }; }
+        return { data: { session } };
+      },
+      async signUp({ email, password, options }){
+        const r = await call("/lan/auth/signup", { email, password, name: options && options.data && options.data.name });
+        if (r.error) return { data: {}, error: r.error };
+        setSession(r.data.session); return { data: { session: r.data.session, user: r.data.session.user }, error: null };
+      },
+      async signInWithPassword({ email, password }){
+        const r = await call("/lan/auth/login", { email, password });
+        if (r.error) return { data: {}, error: r.error };
+        setSession(r.data.session); return { data: { session: r.data.session, user: r.data.session.user }, error: null };
+      },
+      async resetPasswordForEmail(){ return { error: { message: "There's no e-mail on the local network. Ask your admin to reset your password." } }; },
+      async signOut(){ await call("/lan/auth/logout", {}); setSession(null); if (rt.es){ rt.es.close(); rt.es = null; } return { error: null }; },
+      async updateUser({ password }){ const r = await call("/lan/auth/password", { password }); return { data: {}, error: r.error }; },
+      onAuthStateChange(){ return { data: { subscription: { unsubscribe(){} } } }; },
+    },
+    storage: { from(bucket){ return {
+      async upload(path, file, opts){
+        try {
+          const r = await fetch(`/lan/upload/${bucket}/${path}`, { method: "POST", headers: { ...authH(), "Content-Type": (opts && opts.contentType) || file.type || "application/octet-stream" }, body: file });
+          const j = await r.json().catch(() => ({}));
+          return r.ok ? { data: { path }, error: null } : { data: null, error: { message: j.error || "Upload failed" } };
+        } catch(e){ return { data: null, error: { message: "Upload failed — can't reach the Hublight server." } }; }
+      },
+      getPublicUrl(path){ return { data: { publicUrl: `${location.origin}/lan/files/${bucket}/${path}` } }; },
+    }; } },
+    channel(name){
+      const ch = { name, ls: [], tracked: false, subscribed: false, cb: null,
+        on(type, cfg, cb){ this.ls.push({ type, cfg: cfg || {}, cb }); return this; },
+        subscribe(cb){ this.cb = cb; rt.chans.add(this); ensureStream(); if (rt.ready) this._joined(); return this; },
+        _joined(){
+          if (!this.subscribed){ this.subscribed = true; this.cb && setTimeout(() => this.cb("SUBSCRIBED"), 0); }
+          if (this.tracked) call("/lan/presence", { channel: name, track: true });
+          if (rt.presence[name]) this.ls.forEach(l => l.type === "presence" && l.cb());
+        },
+        async track(){ this.tracked = true; return call("/lan/presence", { channel: name, track: true }); },
+        presenceState(){ const o = {}; (rt.presence[name] || []).forEach(k => o[k] = [{}]); return o; },
+        send({ event, payload }){ return call("/lan/broadcast", { channel: name, event, payload }); },
+      };
+      return ch;
+    },
+    removeChannel(ch){ rt.chans.delete(ch); if (ch.tracked) call("/lan/presence", { channel: ch.name, track: false }); },
+  };
+}
+const sb = LAN ? lanClient() : window.supabase && SUPABASE_URL.startsWith("http") ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
 let me = null, session = null, V2 = false;
 let members = [];                 // approved profiles
@@ -743,7 +855,7 @@ function authTab(m){
   $("tab-register").classList.toggle("active", m === "register");
   $("f-name").style.display = m === "register" ? "block" : "none";
   $("auth-title").textContent = m === "login" ? "Welcome back" : "Join the team";
-  $("auth-sub").textContent = m === "login" ? "Sign in to your team intranet." : "The first person to register becomes the admin.";
+  $("auth-sub").textContent = m === "login" ? (LAN ? "Local network — works without internet." : "Sign in to your team intranet.") : "The first person to register becomes the admin.";
   $("auth-go").textContent = m === "login" ? "Sign in" : "Create account";
   $("auth-err").textContent = "";
 }
@@ -826,7 +938,7 @@ const NAV = [
 const TABS = ["home","wall","messages","events","more"];
 const navFor = () => NAV.filter(n => !n.admin || me.is_admin);
 function buildNav(){
-  let html = `<div class="brand"><div class="brand-mark"></div><div>Hublight<small>team intranet</small></div></div>`, sec = "";
+  let html = `<div class="brand"><div class="brand-mark"></div><div>Hublight<small>${LAN ? "local network" : "team intranet"}</small></div></div>`, sec = "";
   navFor().forEach(n => {
     if (n.sec !== sec){ sec = n.sec; html += `<div class="nav-sec">${sec}</div>`; }
     html += `<button class="nav-item" data-route="${n.r}">${ic(n.i)}${n.t}${n.badge ? `<span class="badge" data-badge="${n.badge}"></span>` : ""}</button>`;
@@ -2478,7 +2590,7 @@ async function viewSettings(){
       <button class="btn" onclick="if(settings.clocks.length>=6)return toast('6 clocks max.');settings.clocks.push($('tz-add').value);saveSettings();viewSettings()">Add</button></div>
     </div>
     <div class="card"><h3>${ic("bell")} Notifications</h3>
-      <label class="todo-item"><input type="checkbox" ${settings.desktopNotif && notifState === "granted" ? "checked" : ""} ${notifState === "unsupported" ? "disabled" : ""} onchange="toggleDesktopNotif(this.checked)"><span>Desktop pop-ups when Hublight is in the background${notifState === "denied" ? ' <span class="muted small">(blocked in browser settings)</span>' : notifState === "unsupported" ? ' <span class="muted small">(not supported here)</span>' : ""}</span></label>
+      <label class="todo-item"><input type="checkbox" ${settings.desktopNotif && notifState === "granted" ? "checked" : ""} ${notifState === "unsupported" || !window.isSecureContext ? "disabled" : ""} onchange="toggleDesktopNotif(this.checked)"><span>Desktop pop-ups when Hublight is in the background${!window.isSecureContext ? ' <span class="muted small">(browsers only allow this on https — not available on a local network address)</span>' : notifState === "denied" ? ' <span class="muted small">(blocked in browser settings)</span>' : notifState === "unsupported" ? ' <span class="muted small">(not supported here)</span>' : ""}</span></label>
       <label class="todo-item"><input type="checkbox" ${settings.sound ? "checked" : ""} onchange="settings.sound=this.checked;saveSettings();if(this.checked)ping()"><span>Play a sound for new messages</span></label>
     </div>
     <div class="card"><h3>⌨️ Shortcuts</h3>
@@ -2536,6 +2648,10 @@ async function viewAdmin(){
   const labels = { posts:"posts", messages:"messages", events:"events", gallery_items:"photos", kudos:"kudos", lounge_messages:"lounge msgs" };
   $("view").innerHTML = `
     ${V2 ? "" : upgradeNotice("Lounge, Kudos, pinned posts, birthdays and job titles", true)}
+    ${LAN ? `<div class="card"><h3>${ic("globe")} Local network mode</h3>
+      <p class="small">Hublight is running on a computer on your network — no internet needed. Others join by opening:</p>
+      <div class="row wrap" style="margin:8px 0">${(LAN.addresses || []).map(a => `<code style="font-size:14px;padding:4px 8px">${esc(a)}</code>`).join("") || '<span class="muted small">No network address found on the server.</span>'}</div>
+      <p class="muted small">Everything is stored in the <b>hublight-data</b> folder on that computer — back it up now and then. Password reset e-mails don't exist offline: use “Reset password” below.</p></div>` : ""}
     <div class="card"><div class="card-head"><h3>${ic("poll")} At a glance</h3><span class="chip ${V2 ? "accent" : "amber"}">Database: ${V2 ? "v2" : "v1"}</span></div><div class="stat-grid">
       <div class="stat"><b>${members.length}</b><span>members</span></div>
       <div class="stat"><b>${(pending || []).length}</b><span>pending</span></div>
@@ -2560,6 +2676,7 @@ async function viewAdmin(){
         <div class="member-row">${avatarHtml(p)}
           <div class="meta"><b>${esc(p.name)} ${p.is_admin ? '<span class="chip amber tiny">admin</span>' : ""}</b><span>${esc(p.email || "")}${p.title ? " · " + esc(p.title) : ""}</span></div>
           ${p.id === me.id ? '<span class="chip accent">you</span>' : `
+            ${LAN ? `<button class="btn sm" onclick="adminResetPw('${p.id}', ${jsq(p.name)})">Reset password</button>` : ""}
             <button class="btn sm" onclick="adminToggle('${p.id}')">${p.is_admin ? "Remove admin" : "Make admin"}</button>
             <button class="btn sm danger" onclick="adminDelete('${p.id}', ${jsq(p.name)})">Remove</button>`}
         </div>`).join("")}
@@ -2583,6 +2700,16 @@ async function adminDelete(id, name){
   try { await adminCall("delete_user", { user_id: id }); delete profileCache[id]; toast("Member removed", "ok"); viewAdmin(); } catch(e){ toast(e.message, "err"); }
 }
 async function adminToggle(id){ try { await adminCall("toggle_admin", { user_id: id }); delete profileCache[id]; toast("Updated", "ok"); viewAdmin(); } catch(e){ toast(e.message, "err"); } }
+function adminResetPw(id, name){
+  openModal(`<h3>Reset password for ${esc(name)}</h3>
+    <div class="field"><label for="rp1">New temporary password</label><input id="rp1" type="text" autocomplete="off" placeholder="At least 6 characters"></div>
+    <p class="muted small" style="margin-bottom:12px">Tell them in person. They're signed out everywhere and can change it under My profile.</p>
+    <div class="modal-actions"><button class="btn ghost" onclick="closeModal()">Cancel</button><button class="btn primary" id="rp-go">Set password</button></div>`);
+  $("rp-go").onclick = async () => {
+    try { await adminCall("reset_password", { user_id: id, password: $("rp1").value }); closeModal(); toast("Password reset", "ok"); }
+    catch(e){ toast(e.message, "err"); }
+  };
+}
 async function adminBroadcast(){
   const msg = $("adm-broadcast").value.trim();
   if (!msg) return toast("Write the announcement first.");
@@ -2593,6 +2720,10 @@ async function adminBroadcast(){
 /* ============================ INIT ============================ */
 (async function init(){
   applyTheme();
+  if (LAN){
+    $("auth-sub").textContent = "Local network — works without internet.";
+    document.querySelector('[onclick="forgotPass();return false"]').textContent = "Forgot password? Ask your admin to reset it.";
+  }
   onSwipe($("lightbox"), (d) => { if (d === "left") lbStep(1); else if (d === "right") lbStep(-1); else closeLightbox(); });
   if (!sb){ $("auth-err").textContent = "Supabase is not configured yet — open index.html and paste your project URL and anon key at the top of the script (see readme.txt)."; return; }
   const { data } = await sb.auth.getSession();

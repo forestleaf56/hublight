@@ -2,6 +2,11 @@
  HUBLIGHT INTRANET v2 — SETUP GUIDE (Supabase + Vercel)
 ==============================================================
 
+TWO WAYS TO RUN IT (same files, same app):
+  ONLINE  — Supabase + Vercel, reachable from anywhere (steps 1–6).
+  OFFLINE — on your local network, no internet and no accounts
+            anywhere: see "LOCAL NETWORK MODE" near the bottom.
+
 ALREADY RUNNING v1?  Skip to "UPGRADING FROM v1" at the bottom.
 It's one SQL paste. The app keeps working until you run it; the
 v2-only features (Lounge, Kudos, pinned posts, birthdays, job
@@ -430,3 +435,55 @@ What's new in v2:
 - Settings: theme, accent, weather city, world clocks,
   desktop notifications, sound
 - Admin: pin posts, export members as CSV, database version
+
+==============================================================
+ LOCAL NETWORK MODE (works with no internet at all)
+==============================================================
+Run Hublight on any computer on your network (Windows, Mac,
+Linux or a Raspberry Pi). Everyone else on the same Wi-Fi/LAN
+opens it in their browser. No Supabase, no Vercel, no internet.
+
+What you need: Node.js 18 or newer on that ONE computer
+(https://nodejs.org — install while you still have internet).
+No "npm install" needed; there are no dependencies.
+
+1. Put index.html and the api folder on that computer
+   (e.g. download the repo as a ZIP and unzip it).
+2. Open a terminal in that folder and run:
+
+       node api/intranet.js
+
+   It prints the addresses to use, for example:
+       On this computer:   http://localhost:8080
+       On other devices:   http://192.168.1.23:8080
+3. Open that address on every phone/computer on the network.
+   The first person to register becomes the admin, exactly
+   like the online version. Others wait for approval.
+
+Options:
+- Different port:   node api/intranet.js --port 8090
+- Data location:    HUBLIGHT_DATA=/path/to/folder node api/intranet.js
+  (default: a "hublight-data" folder where you started it)
+- Stop with Ctrl+C. Start again any time; everything is kept.
+
+Good to know:
+- Everything is in the hublight-data folder (db.json + uploaded
+  files). Back up that folder to back up your intranet.
+- Live updates work on the LAN too: Lounge, messages, typing,
+  who's online, new-post alerts.
+- No e-mail offline: if someone forgets their password, the
+  admin uses Admin -> "Reset password" and tells them the new one.
+- Windows may ask to allow Node.js through the firewall the
+  first time: click Allow (private networks).
+- The computer running it must stay on and awake while people
+  use Hublight. Give it a fixed IP address in your router so
+  the address doesn't change.
+- Without internet, the weather widget and the web fonts are
+  skipped automatically; everything else works.
+- Desktop pop-up notifications need https, so they're off on
+  a local address. Sound and in-app notifications still work.
+- The local and online versions are separate intranets with
+  separate members and data. They don't sync with each other.
+- Security: passwords are stored hashed and the same access
+  rules as the online version are enforced by the server. The
+  connection is plain http, so use it on networks you trust.
