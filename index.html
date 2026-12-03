@@ -14,10 +14,14 @@
 (function(){try{var s=JSON.parse(localStorage.getItem("hl-settings")||"{}");var t=s.theme||"dark";
 if(t==="auto")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";
 document.documentElement.dataset.theme=t;document.documentElement.dataset.accent=s.accent||"teal";}catch(e){}})();
+/* Firefox for Android reports Android's navigation bar as a safe-area inset even though it doesn't draw the page
+   under it, which would pad the bottom bar twice. Real insets (iPhone home indicator) are kept everywhere else. */
+if(/Firefox\/|FxiOS/.test(navigator.userAgent)&&/Android/.test(navigator.userAgent))document.documentElement.style.setProperty("--sab","0px");
 </script>
 <style>
 /* ================= TOKENS ================= */
 :root{
+  --sab:env(safe-area-inset-bottom, 0px);
   --font-display:'Space Grotesk',system-ui,sans-serif; --font-body:'Inter',system-ui,sans-serif; --font-mono:'IBM Plex Mono',ui-monospace,monospace;
   --radius:16px; --radius-sm:11px; --ease:cubic-bezier(.2,.8,.2,1);
 }
@@ -133,7 +137,7 @@ textarea{resize:vertical;min-height:70px}
 .search-btn kbd{margin-left:auto}
 .top-clock{font-family:var(--font-mono);font-size:13px;color:var(--muted);white-space:nowrap;padding:0 4px}
 .top-avatar{background:none;border:none;padding:2px;border-radius:12px;display:flex}
-#view{padding:20px;max-width:1080px;width:100%;margin:0 auto;flex:1;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+#view{padding:20px;max-width:1080px;width:100%;margin:0 auto;flex:1;padding-bottom:calc(96px + var(--sab))}
 #view.enter>*{animation:enter .32s var(--ease) both}
 #view.enter>*:nth-child(2){animation-delay:.03s}#view.enter>*:nth-child(3){animation-delay:.06s}#view.enter>*:nth-child(4){animation-delay:.09s}
 @keyframes enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -142,7 +146,7 @@ textarea{resize:vertical;min-height:70px}
 
 /* ================= TAB BAR (mobile) ================= */
 .tabbar{display:none;position:fixed;bottom:0;left:0;right:0;z-index:50;background:var(--glass);
-  backdrop-filter:blur(14px);border-top:1px solid var(--border);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+  backdrop-filter:blur(14px);border-top:1px solid var(--border);padding:6px 6px calc(6px + var(--sab))}
 .tabbar .row{display:flex;justify-content:space-around}
 .tab{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:none;color:var(--muted);
   font-size:10.5px;font-weight:600;padding:4px 0 2px;flex:1;position:relative}
@@ -154,7 +158,7 @@ textarea{resize:vertical;min-height:70px}
   .shell{grid-template-columns:1fr}
   .sidebar{display:none}
   .tabbar{display:block}
-  #view{padding:14px 14px calc(96px + env(safe-area-inset-bottom))}
+  #view{padding:14px 14px calc(96px + var(--sab))}
   .topbar{padding:8px 12px;min-height:56px}
 }
 
@@ -339,7 +343,7 @@ button.chip.on{color:var(--accent-ink);background:var(--accent);border-color:var
 .chat-input textarea{min-height:42px;max-height:120px;flex:1;resize:none;padding:10px 12px}
 .av-gutter{width:30px;flex-shrink:0}
 @media (max-width:800px){
-  .msg-layout{grid-template-columns:1fr;height:calc(var(--app-h,100dvh) - 160px - env(safe-area-inset-bottom))}
+  .msg-layout{grid-template-columns:1fr;height:calc(var(--app-h,100dvh) - 160px - var(--sab))}
   .msg-layout.chat-open .convo-list{display:none}
   .msg-layout:not(.chat-open):not(.single) .chat{display:none}
 }
@@ -438,13 +442,13 @@ button.chip.on{color:var(--accent-ink);background:var(--accent);border-color:var
 .modal-back.open{display:flex}
 @media (min-width:640px){.modal-back{align-items:center}}
 .modal{background:var(--surface);border:1px solid var(--border2);border-radius:22px 22px 0 0;width:100%;max-width:540px;
-  max-height:88%;overflow:auto;padding:20px 20px calc(20px + env(safe-area-inset-bottom));animation:up .24s var(--ease)}
+  max-height:88%;overflow:auto;padding:20px 20px calc(20px + var(--sab));animation:up .24s var(--ease)}
 .modal.wide{max-width:680px}
 @media (min-width:640px){.modal{border-radius:22px;padding-bottom:20px}}
 @keyframes up{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
 .modal h3{margin-bottom:14px;font-size:19px}
 .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:6px;flex-wrap:wrap}
-#toasts{position:fixed;bottom:calc(84px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:130;display:flex;flex-direction:column;gap:8px;width:min(390px,92vw);pointer-events:none}
+#toasts{position:fixed;bottom:calc(84px + var(--sab));left:50%;transform:translateX(-50%);z-index:130;display:flex;flex-direction:column;gap:8px;width:min(390px,92vw);pointer-events:none}
 @media (min-width:801px){#toasts{bottom:24px;left:auto;right:24px;transform:none}}
 .toast{background:var(--surface3);border:1px solid var(--border2);color:var(--text);border-radius:13px;padding:11px 15px;
   font-size:14px;box-shadow:var(--shadow);animation:up .22s var(--ease);display:flex;gap:9px;align-items:center;pointer-events:auto}
