@@ -697,6 +697,10 @@ const fmtDT = (d) => new Date(d).toLocaleString([], {weekday:"short", day:"numer
 const sameDay = (a, b) => { a = new Date(a); b = new Date(b); return a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate(); };
 const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 const plain = (t) => String(t || "").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/(^|\s)_([^_]+)_/g, "$1$2").replace(/`([^`]+)`/g, "$1");
+// Attachment link that downloads (with its original name) instead of opening in the browser.
+// Supabase Storage and the local-network server both honour ?download=<filename>.
+const dlUrl = (url, name) => { try { const u = new URL(url, location.href); u.searchParams.set("download", name || "file"); return u.toString(); } catch(e){ return url; } };
+const fileLink = (url, name, style="") => `<a class="file-pill" href="${esc(dlUrl(url, name))}" download="${esc(name || "file")}" rel="noopener"${style ? ` style="${style}"` : ""}>${ic("clip","sm")} ${esc(name || "Attachment")}</a>`;
 const isImg = (name) => /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i.test(name || "");
 function ago(d){
   const s = (Date.now() - new Date(d).getTime()) / 1000;
@@ -1666,7 +1670,7 @@ function postHtml(p, comments, reactions){
     </div>
     ${p.content ? `<div class="body">${fmt(p.content)}</div>` : ""}
     ${p.image_url ? `<img class="post-img" src="${esc(p.image_url)}" onclick="showLightbox(${jsq(p.image_url)})" alt="" loading="lazy" style="border-radius:12px;margin-top:10px;max-height:460px;cursor:zoom-in;display:block">` : ""}
-    ${p.file_url ? `<a class="file-pill" href="${esc(p.file_url)}" target="_blank" rel="noopener">${ic("clip","sm")} ${esc(p.file_name || "Attachment")}</a>` : ""}
+    ${p.file_url ? fileLink(p.file_url, p.file_name) : ""}
     <div class="react-bar">
       ${Object.entries(byEmoji).map(([em, users]) => `<button class="react ${users.includes(me.id) ? "mine" : ""}" title="${esc(users.map(u => P(u).name).join(", "))}" onclick="toggleReact('${p.id}', ${jsq(em)})">${em} ${users.length}</button>`).join("")}
       <button class="react" data-emoji-btn onclick="openEmoji(this, em => toggleReact('${p.id}', em))" aria-label="Add reaction">${ic("smile","sm")}+</button>
@@ -1878,7 +1882,7 @@ function msgBubble(m, prev){
   const mine = m.sender === me.id;
   const sep = !prev || !sameDay(prev.created_at, m.created_at) ? `<div class="day-sep">${dayLabel(m.created_at)}</div>` : "";
   const att = m.file_url ? (isImg(m.file_name) ? `<img src="${esc(m.file_url)}" alt="" loading="lazy" onclick="showLightbox(${jsq(m.file_url)})">`
-    : `<a class="file-pill" href="${esc(m.file_url)}" target="_blank" rel="noopener" style="margin-top:6px">${ic("clip","sm")} ${esc(m.file_name || "Attachment")}</a>`) : "";
+    : fileLink(m.file_url, m.file_name, "margin-top:6px")) : "";
   return `${sep}<div class="bubble-row ${mine ? "me" : ""}"><div class="msg-bubble">${fmt(m.content)}${att}<span class="t">${fmtTime(m.created_at)}${mine && m.read ? " · seen" : ""}</span></div></div>`;
 }
 async function sendMsg(fileUrl, fileName){

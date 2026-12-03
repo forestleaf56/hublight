@@ -429,6 +429,8 @@ function startLan() {
     for (const list of Object.values(os.networkInterfaces())) for (const a of list || []) if (a.family === "IPv4" && !a.internal) out.push(`http://${a.address}:${PORT}`);
     return out;
   };
+  // ?download=<name> → save with the original file name (same parameter Supabase Storage uses)
+  const dispo = (name) => { name = String(name || "").replace(/[\r\n"\\/]/g, "_").slice(0, 200); return name ? `attachment; filename="${name.replace(/[^\x20-\x7e]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(name)}` : "attachment"; };
   const IMG = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", avif: "image/avif", bmp: "image/bmp", svg: "image/svg+xml" };
 
   /* ---------------- HTTP server ---------------- */
@@ -505,7 +507,7 @@ function startLan() {
         const ext = (segs[segs.length - 1].split(".").pop() || "").toLowerCase(), type = IMG[ext];
         res.writeHead(200, { "Content-Type": type || "application/octet-stream", "X-Content-Type-Options": "nosniff",
           "Content-Security-Policy": "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox",
-          ...(type ? {} : { "Content-Disposition": "attachment" }), "Cache-Control": "public, max-age=31536000, immutable" });
+          ...(type && !url.searchParams.has("download") ? {} : { "Content-Disposition": dispo(url.searchParams.get("download")) }), "Cache-Control": "public, max-age=31536000, immutable" });
         return fs.createReadStream(f).pipe(res);
       }
 
