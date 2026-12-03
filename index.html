@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark" data-accent="teal">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#0b1020">
 <title>Hublight</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -835,17 +835,29 @@ function cycleTheme(){ settings.theme = effectiveTheme() === "light" ? "dark" : 
 matchMedia("(prefers-color-scheme: light)").addEventListener?.("change", () => { if (settings.theme === "auto") applyTheme(); });
 const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 
-/* ---------------- real viewport height (mobile toolbars, incl. Firefox Android) ---------------- */
-let _lastAppH = 0;
-function fitViewport(){
+/* ---------------- mobile viewport height ----------------
+   Chrome, Safari and Samsung size the app correctly and smoothly with CSS 100dvh, so we leave them alone.
+   Firefox for Android doesn't track its collapsing toolbar with 100dvh, so there we measure the real height —
+   but never while the user is touching or scrolling: resizing the scroll area mid-scroll fights the browser's
+   toolbar animation and makes the page jitter. We apply the new height once scrolling has stopped. */
+const NEEDS_FIT = /Firefox\/|FxiOS/.test(navigator.userAgent) && /Android|Mobile/.test(navigator.userAgent);
+let _lastAppH = 0, _busyUntil = 0, _fitT = 0;
+function fitViewport(force){
+  if (!NEEDS_FIT) return;
+  const wait = _busyUntil - Date.now();
+  if (!force && wait > 0){ clearTimeout(_fitT); _fitT = setTimeout(fitViewport, wait + 30); return; }
   const h = Math.round((window.visualViewport && window.visualViewport.height) || window.innerHeight);
-  if (h && h !== _lastAppH){ _lastAppH = h; document.documentElement.style.setProperty("--app-h", h + "px"); }
+  if (h && Math.abs(h - _lastAppH) > 1){ _lastAppH = h; document.documentElement.style.setProperty("--app-h", h + "px"); }
 }
-window.addEventListener("resize", fitViewport);
-window.addEventListener("orientationchange", fitViewport);
-if (window.visualViewport){ window.visualViewport.addEventListener("resize", fitViewport); window.visualViewport.addEventListener("scroll", fitViewport); }
-setInterval(fitViewport, 250);
-fitViewport();
+if (NEEDS_FIT){
+  const busy = () => { _busyUntil = Date.now() + 300; };
+  ["touchstart","touchmove","touchend","wheel","scroll"].forEach(ev => window.addEventListener(ev, busy, { passive: true, capture: true }));
+  window.addEventListener("resize", () => fitViewport());
+  window.addEventListener("orientationchange", () => fitViewport(true));
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", () => fitViewport());
+  setInterval(fitViewport, 500);          // Firefox doesn't always fire resize when its toolbar hides
+  fitViewport(true);
+}
 
 /* ============================ AUTH ============================ */
 let authMode = "login";
